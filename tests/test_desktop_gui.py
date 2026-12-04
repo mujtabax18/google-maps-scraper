@@ -837,7 +837,7 @@ runpy.run_module('desktop_gui.runner', run_name='__main__')
         self.assertEqual(result[0]['email'], "'=1+2")
         target = self.path.with_suffix('.html')
         export_rows(target, rows, fields)
-        self.assertNotIn('<script>', target.read_text())
+        self.assertNotIn('<script>alert', target.read_text())
         self.assertIn('&lt;script&gt;', target.read_text())
         window = Window(self.path)
         try:
@@ -849,6 +849,9 @@ runpy.run_module('desktop_gui.runner', run_name='__main__')
                 target = self.path.with_name('export.' + fmt.lower())
                 with patch('desktop_gui.explore.QFileDialog.getSaveFileName', return_value=(str(target), fmt)):
                     page.export(False)
+                if fmt == 'HTML':
+                    self.assertIn('Open Google Maps</a>', target.read_text())
+                    self.assertIn('Navigate</a>', target.read_text())
                 self.assertTrue(target.exists())
                 self.assertIn('Alpha Clinic', target.read_text(encoding='utf-8-sig'))
                 self.assertNotIn('Beta Cafe', target.read_text(encoding='utf-8-sig'))

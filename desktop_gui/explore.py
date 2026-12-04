@@ -562,7 +562,13 @@ class ExplorePage(QWidget):
             QMessageBox.warning(self, 'Choose another file', 'Choose a separate export file to preserve the database and extraction outputs.')
             return
         try:
-            export_rows(destination, rows, fields)
+            if suffix == 'html' and self.tabs.currentIndex() == 0:
+                proxy = self.proxies[0]
+                positions = sorted(i.row() for i in self.tables[0].selectionModel().selectedRows()) if selected else range(proxy.rowCount())
+                locations = [self.window.models[0].rows[proxy.mapToSource(proxy.index(i, 0)).row()] for i in positions]
+                export_rows(destination, rows, fields, navigation_rows=locations)
+            else:
+                export_rows(destination, rows, fields)
         except OSError as exc:
             QMessageBox.warning(self, 'Export failed', str(exc))
         else:

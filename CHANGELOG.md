@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-04 — Filter and sort exported HTML on a phone
+
+- Added offline search, exact category filtering, per-column text/numeric filters,
+  matching counts, empty/invalid-range states and reset to standalone HTML exports.
+- Added tappable sort headings and mobile sort/order controls, numeric ordering
+  with missing values last, and stable navigation links while rows move or hide.
+- Kept CSV/TSV/JSON and desktop filtering unchanged. No external scripts or services.
+- Added opt-in headless Chromium interaction checks and fictional Light/Dark mobile
+  HTML screenshots generated through `scripts/capture_screenshots.py --html-export`.
+
+## 2026-12-04 — Mobile navigation from HTML exports
+
+- Business HTML exports include tappable Open Google Maps and Navigate links,
+  mobile viewport sizing, readable action buttons and light/dark browser colors.
+- Preserve filtered/selected row order and chosen columns; link destinations use
+  saved location fields even when those columns are hidden. No offline map download
+  or direct PDF export is added. Documented phone transfer and browser print-to-PDF.
+
 ## 2026-12-04 — Optional Explore graphs
 
 - Added a separate Graphs tab with four KPIs and eight filter-aware charts, including

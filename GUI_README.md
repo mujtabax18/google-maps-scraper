@@ -315,7 +315,44 @@ available in each row's details dialog regardless of visible columns. Activity
 is diagnostic text and has no table export action.
 
 CSV/TSV use UTF-8 with a BOM and neutralize spreadsheet formulas. JSON preserves
-native types; HTML is an escaped standalone table. Exports protect source/history
+native types; HTML is an escaped standalone table. Business HTML exports include
+large **Open Google Maps** and **Navigate** links, even when location columns are
+hidden. Links use saved business identity/coordinates, falling back to name and
+address when coordinates are missing. These destination details are included in
+the links even if their columns are hidden. Review exports have no navigation links.
+
+HTML exports also work as an offline table in a browser with JavaScript enabled:
+
+- **Search all columns** searches the exported values, case-insensitively.
+- **Category** matches an individual comma-separated category exactly; **All
+  categories** removes the restriction. It appears when categories are exported.
+- **Column filters** offers text searches and minimum/maximum values for rating,
+  review count and coordinates when those columns are exported. Filters combine;
+  numeric filters exclude missing values. Reversed numeric bounds show a correction
+  message and no matches.
+- Tap a column heading to alternate ascending/descending sorting, or use **Sort
+  by** and **Order** on your phone. Numeric columns sort numerically, with missing
+  values last. **Reset filters and sort** restores the original export order.
+- The matching count and empty-results message update as you filter. Swipe the
+  table horizontally to see more columns. Navigation stays attached to each place.
+
+These controls only filter records already present in that file. Export the fields
+you want to filter; omitted columns cannot be searched. No internet, external
+scripts, provider requests or database changes are needed. If JavaScript is blocked
+by a file preview, open the file in a browser; the plain table and links still work.
+Browser printing includes the currently matching rows. PDF copies are static.
+
+To use places on your phone: filter/select businesses in Explore, choose **HTML**,
+export, transfer the `.html` file to your phone, then open it in a web browser
+(some file previews disable links). Tap **Open Google Maps** to verify a place,
+or **Navigate** for directions from your current location. Depending on phone and
+browser settings, Google Maps opens in the app or browser; navigation can show a
+route preview if current location is unavailable. The list opens offline, but does
+not include offline maps or routes. Use Google Maps' own offline downloads for
+supported offline navigation. You can print the HTML to PDF from a browser;
+whether links survive depends on the PDF tool/viewer. There is no direct PDF export.
+
+Exports protect source/history
 databases and active scraper output paths, including resolved symlink destinations.
 No local exports should be published in the source repository. Field availability
 still depends on Google/business websites; coverage is not exhaustive.

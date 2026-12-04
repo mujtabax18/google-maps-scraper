@@ -1279,3 +1279,146 @@ chart styles; do not alter other application features.
   no new screenshots claimed. No live scraping, publishing or commit performed.
 - Returned a source archive excluding transient bytecode and empty runtime WAL,
   and an overlay ZIP containing only changed/new source and documentation files.
+
+
+## 2026-12-04 — Mobile navigation links in HTML exports
+
+**Human direction:** Make exported locations usable on a phone to visit businesses;
+asked about HTML links opening Google Maps and whether PDF is needed.
+**AI identity:** OpenAI Codex, identified by the session instructions as based on
+GPT-6; exact deployed model identifier unavailable. Human direction is separate
+from generated implementation and verification; no independent review claimed.
+
+- Business HTML exports now include Open Google Maps and Navigate actions using
+  generated HTTPS Maps URLs. Navigation omits origin so Maps can use the phone's
+  current location, uses finite/in-range coordinates excluding the upstream (0, 0)
+  missing-value sentinel, and falls back to name/address. Saved Place IDs are
+  included when available. CID links retain existing exact-business lookup.
+- Preserve active filters, selected/sorted rows, chosen visible columns, review
+  exports, explicit refresh, original scraper/CLI and optional Qt. Destination
+  fields are available to link generation even when hidden; documented that links
+  therefore contain destination data. No geocoding, scraping, map download, new
+  dependency, direct PDF export or hosted automation. Added viewport sizing,
+  horizontally scrollable tables, touch buttons and browser light/dark colors.
+- Documented phone transfer/browser opening and optional browser print-to-PDF;
+  PDF hyperlink retention depends on the printing tool/viewer. Maps app versus
+  browser dispatch depends on phone settings. Offline lists do not contain maps
+  or routing data. Official URL semantics checked against
+  https://developers.google.com/maps/documentation/urls/get-started .
+- `QT_QPA_PLATFORM=offscreen PYTHONPATH=tests python -m unittest test_mobile_export test_desktop_gui.DesktopTests.test_tsv_html_exports_and_page_export_formats -v`:
+  **3 tests passed in 0.258 seconds**. Covers destination fallbacks/identity,
+  legitimate single-zero coordinates, invalid coordinates, escaped generated links,
+  hidden-column independence, review export separation and filtered GUI export.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: exit 0.
+  Regenerated fictional captures and inspected Light/Dark Explore; desktop controls
+  are unchanged. Discarded incidental regenerated desktop PNG differences and new
+  graphs captures to keep this change scoped to HTML exports. No private database
+  or live provider request used. Mobile HTML visual rendering remains unverified.
+- `python -m compileall -q desktop_gui/data.py desktop_gui/explore.py tests/test_mobile_export.py`
+  and `git diff --check`: passed. An initial full-suite run was interrupted with
+  exit 130 while still progressing; a clean complete run is recorded below.
+- Affected: desktop_gui/{data,explore}.py, tests/{test_mobile_export,test_desktop_gui}.py,
+  GUI_README.md, CHANGELOG.md and this log. No staging, commit or publication.
+- Limits: offline Linux/Qt checks with synthetic records; no real phone, browser
+  launch, navigation, live scraping, PDF viewer or Windows/macOS verification.
+
+Final verification:
+
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v` (output
+  redirected to `/tmp/mobile-html-final-tests.log`): **71 tests in 235.270 seconds;
+  70 passed, one optional MCP SDK test skipped**, exit 0. Includes the new mobile
+  export tests and the existing filtered HTML GUI export check.
+- Final `git diff --check` passed. Original scraper/CLI/license unchanged;
+  no screenshots, private records, databases or exports added to this change.
+
+## 2026-12-04 — Offline HTML table filters and sorting
+
+**Human direction:** Add filtering and table sorting to HTML exports for mobile use.
+**AI identity:** OpenAI Codex, identified by the session instructions as based on
+GPT-6; exact deployed model identifier unavailable. Human requirements and generated
+implementation/verification are separate; no independent review is claimed.
+
+- Extracted HTML rendering into `desktop_gui/html_export.py`, embedding its CSS and
+  JavaScript directly in each export. No external scripts, dependencies, live data
+  fetches, server, new database writes or desktop control changes. Previous mobile
+  navigation links, filtered/selected export membership and chosen columns remain.
+- Added case-insensitive search of exported cells, exact individual comma-separated
+  categories, per-column text filters and numeric minimum/maximum filters for rating,
+  review count and coordinates. Filters combine, report matching totals, exclude
+  missing numeric values when a numeric bound is active, and reject reversed ranges.
+  Controls only inspect exported columns; navigation metadata is not searched.
+- Added toggling column-heading sort buttons with aria-sort state and separate
+  mobile Sort by/Order controls. Numeric sorting handles numbers rather than text;
+  missing values stay last in either direction. Reset restores initial row order
+  and clears all filters. Whole table rows move, retaining business/link identity.
+- Added responsive Light/Dark colors, readable horizontally scrollable columns,
+  accessible labels/status, no-match feedback, JavaScript-disabled plain-table
+  fallback, and print styles that retain only matching rows. Data stays escaped
+  HTML text; no scraped values are interpolated into executable JavaScript.
+- Updated user guide and changelog; clarified offline local-file use, omitted-column
+  limits, phone file-preview restrictions and static PDF output. No core scraper,
+  CLI, license, theme preference, refresh policy or hosted automation changes.
+- Added an opt-in actual Chromium DOM interaction check to `tests/test_mobile_export.py`.
+  `MAPS_HTML_BROWSER_TESTS=1 python -m unittest discover -s tests -p test_mobile_export.py -v`
+  (output redirected to `/tmp/html-table-browser-tests.log`): **3 tests passed in
+  0.539 seconds**, including 12 browser assertions for exact categories, combined
+  numeric/text filters, invalid/empty results, numeric ascending/descending sort,
+  missing values last, header toggles, original-order reset and link identity.
+  Chromium uses temporary fictional exports/profiles and blocks DNS resolution;
+  navigation links are inspected without opening Google Maps. Opt-in browser check
+  skips in the default suite so a browser is not a GUI runtime/test dependency.
+- Headless Chromium initially could not create its default profile inside the
+  sandbox, then hit a sandbox socket restriction with a temporary profile. The
+  explicit headless browser and screenshot checks succeeded outside that sandbox;
+  no real browser windows or user profile/database were used.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py --html-export`:
+  exit 0. Added this fictional-only capture mode; inspected both final 430×932
+  Light/Dark HTML images after compacting mobile controls and widening columns.
+  Desktop screenshots/controls are unchanged. No user records appear in captures.
+- Affected: desktop_gui/{data,html_export}.py, tests/{test_mobile_export,test_desktop_gui}.py,
+  scripts/capture_screenshots.py, docs/screenshots/{light,dark}-html-export.png,
+  GUI_README.md, CHANGELOG.md and this log. Preserves earlier uncommitted mobile
+  navigation work in desktop_gui/explore.py. No staging, commit or publication.
+- Limits: headless Chromium on Linux and offline Qt checks; physical mobile devices,
+  Safari/Firefox, actual navigation, Google scraping and printed PDF viewers have
+  not been validated. Filtering changes only the current view, not the saved file.
+
+Final verification:
+
+- Initial `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`
+  (redirected to `/tmp/html-table-full-tests.log`) ended with exit 143 before
+  completion, during the existing graphs check. No complete result is claimed.
+- Repeated the same command outside the sandbox (redirected to
+  `/tmp/html-table-final-tests.log`): **72 tests in 259.452 seconds; 70 passed,
+  two skipped** (optional MCP SDK and opt-in Chromium), exit 0.
+- `MAPS_HTML_BROWSER_TESTS=1 python -m unittest discover -s tests -p test_mobile_export.py -v`
+  rerun after the final layout changes (redirected to
+  `/tmp/html-table-final-browser-tests.log`): **3 passed in 0.508 seconds**,
+  including the Chromium interaction test skipped by default above.
+- Compilation and final whitespace checks passed. Both fictional HTML screenshots
+  lack text/EXIF metadata. Original scraper, main CLI entry point and full license
+  have no diff. No staging, commit, push or publication performed.
+
+## 2026-12-04 — Local commit of mobile HTML export tools
+
+**Human direction:** Create a local commit; no push requested.
+**AI identity:** OpenAI Codex, session identified as based on GPT-6; exact deployed
+model identifier unavailable. Human direction and generated work are separate.
+
+- Commit scope: mobile Open Google Maps/Navigate actions, offline exported-table
+  search/category/column filters, numeric and text sorting, responsive Light/Dark
+  styling, tests, user documentation and two fictional mobile HTML screenshots.
+- Latest full verification remains 72 tests in 259.452 seconds, 70 passed and two
+  optional skips; explicit Chromium check passed all three tests in 0.508 seconds.
+  Screenshot inspection/metadata, compilation and whitespace checks passed.
+  Only this commit record was added since those checks; runtime code is unchanged.
+- Stage an explicit list of 11 source/documentation/test/screenshot paths and
+  inspect staged filenames and text for private records, secrets, exports and
+  identifying user paths. Fictional screenshot metadata must remain absent.
+  Preserve the original scraper, CLI and complete license. Use the configured
+  public GitHub no-reply identity. No hosted automation or push is authorized.
+- Completed staged review of all 11 explicit paths and their added text; no private
+  data artifacts, identifying home paths or credential-like tokens were found.
+  Both staged PNGs contain only previously inspected fictional records and lack
+  text/EXIF metadata. Staged whitespace and preserved-core/license/workflow checks
+  passed. Local commit only; no remote operation is included.

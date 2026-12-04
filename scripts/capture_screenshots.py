@@ -26,7 +26,42 @@ from desktop_gui.demo import create_demo
 from desktop_gui.area_geometry import AreaSelection
 
 
+def capture_html_exports():
+    """Render only fictional exported records in mobile-sized headless Chromium."""
+    import shutil
+    import subprocess
+    from desktop_gui.data import BUSINESS_FIELDS, export_rows, read_data
+    browser = shutil.which('chromium')
+    if not browser:
+        raise RuntimeError('Chromium is required to capture HTML exports.')
+    destination = ROOT / 'docs' / 'screenshots'
+    destination.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='maps-html-demo-') as temporary:
+        path = Path(temporary)
+        database = path / 'demo.sqlite3'
+        create_demo(database)
+        rows, _ = read_data(database)
+        fields = tuple(field for field in BUSINESS_FIELDS if field in ('name', 'categories', 'address', 'rating', 'review_count'))
+        output = path / 'demo.html'
+        export_rows(output, rows, fields, navigation_rows=rows)
+        for theme in ('light', 'dark'):
+            command = [browser, '--headless', '--no-sandbox', '--disable-gpu',
+                       '--disable-background-networking', '--no-first-run',
+                       '--host-resolver-rules=MAP * ~NOTFOUND', '--hide-scrollbars',
+                       '--window-size=430,932', '--virtual-time-budget=1000',
+                       '--user-data-dir=' + str(path / theme),
+                       '--screenshot=' + str(destination / f'{theme}-html-export.png')]
+            if theme == 'dark':
+                command.append('--force-dark-mode')
+            subprocess.run(command + [output.as_uri()], check=True,
+                           capture_output=True, timeout=30)
+            print(f'Captured {theme} HTML export with fictional data.')
+
+
 def main():
+    if '--html-export' in sys.argv:
+        capture_html_exports()
+        return
     app = QApplication([])
     app.setStyle('Fusion')
     destination = ROOT / 'docs' / 'screenshots'

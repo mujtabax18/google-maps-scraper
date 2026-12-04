@@ -1,9 +1,9 @@
 """Read-only browsing and lossless exports independent of the scraper."""
 from __future__ import annotations
 
-import html
 import csv
 import json
+import math
 import sqlite3
 from pathlib import Path
 from urllib.parse import urlencode
@@ -56,19 +56,43 @@ def read_data(path: Path, cid: str | None = None) -> tuple[list[dict], list[dict
         connection.close()
 
 
-def export_rows(path: Path, rows: list[dict], fields: tuple[str, ...]) -> None:
+def navigation_url(row: dict) -> str:
+    """Request navigation from the phone's current location, with text fallback."""
+    destination = ' '.join(str(row.get(k) or '').strip() for k in ('name', 'address')).strip()
+    try:
+        lat, lng = float(row.get('lat')), float(row.get('lng'))
+        if (math.isfinite(lat) and math.isfinite(lng) and -90 <= lat <= 90
+                and -180 <= lng <= 180 and (lat, lng) != (0, 0)):
+            destination = f'{lat},{lng}'
+    except (TypeError, ValueError):
+        pass
+    if not destination:
+        return ''
+    params = {'api': '1', 'destination': destination, 'dir_action': 'navigate'}
+    if row.get('place_id'):
+        params['destination_place_id'] = str(row['place_id'])
+    return 'https://www.google.com/maps/dir/?' + urlencode(params)
+
+
+def export_rows(path: Path, rows: list[dict], fields: tuple[str, ...], *, navigation_rows: list[dict] | None = None) -> None:
     """JSON keeps native types; CSV/TSV are spreadsheet-safe; HTML is escaped."""
     if path.suffix.lower() == '.json':
         with path.open('w', encoding='utf-8') as stream:
             json.dump(rows, stream, ensure_ascii=False, indent=2)
     elif path.suffix.lower() == '.html':
-        with path.open('w', encoding='utf-8') as stream:
-            stream.write('<!doctype html><html><head><meta charset="utf-8"><title>Extracted data</title></head><body><table border="1"><thead><tr>')
-            stream.write(''.join('<th>' + html.escape(field) + '</th>' for field in fields))
-            stream.write('</tr></thead><tbody>')
-            for row in rows:
-                stream.write('<tr>' + ''.join('<td>' + html.escape(str(row.get(field) if row.get(field) is not None else '')) + '</td>' for field in fields) + '</tr>')
-            stream.write('</tbody></table></body></html>')
+        from .html_export import write_html
+        links = None
+        if navigation_rows is not None:
+            links = []
+            for location in navigation_rows:
+                actions = []
+                if any(location.get(field) for field in ('cid', 'place_id', 'name', 'address')):
+                    actions.append((maps_url(location), 'Open Google Maps'))
+                navigate = navigation_url(location)
+                if navigate:
+                    actions.append((navigate, 'Navigate'))
+                links.append(actions)
+        write_html(path, rows, fields, links)
     else:
         with path.open('w', encoding='utf-8-sig', newline='') as stream:
             writer = csv.DictWriter(stream, fieldnames=fields, extrasaction='ignore', delimiter='\t' if path.suffix.lower() == '.tsv' else ',')
