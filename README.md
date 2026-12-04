@@ -115,12 +115,14 @@ and adjust **Radius** in kilometres. Click **Use this area**, then **Start extra
 There are no coordinate or provider fields in the dialog. Grid searches can return
 listings outside the circle; statistics filter saved records by distance.
 
-**Area research** shows saved business counts, categories, density, ratings and
-area comparisons. Optional OSM observations and paid Google Places settings/keys
+**Explore → Area statistics / comparisons** shows saved business counts, categories,
+density, ratings and area comparisons. Choose an area directly in Explore and enable
+**Within selected area** to filter its businesses, reviews and exports. Optional OSM observations and paid Google Places settings/keys
 are under **Settings → Maps and optional data providers**. The existing scraper
 remains the extraction default. Optional Google requests return at most 20 results
-per click; Google results are kept separate from the OSM map. No keys or paid
-results are saved or exported. See the [map and area guide](GUI_README.md#choose-an-area-on-the-map).
+per click; Google results are kept separate from the OSM map. Paid results are not
+saved or exported. Keys can be saved in the encrypted local vault. See the
+[map and area guide](GUI_README.md#choose-an-area-on-the-map).
 Counts describe available records, not market demand or saturation.
 
 ### 3. Filter, inspect, and export
@@ -131,21 +133,25 @@ most of the page. Search, category and minimum rating are visible; expand
 
 | Action | How to use it |
 | --- | --- |
-| Browse categories | Choose a counted category, or **All categories**. |
+| Browse categories | Open the searchable dropdown, select several categories, and remove selections with × tags. Select all / Select none / Invert apply to the full list; **All categories** clears the filter. |
 | Search | Type a name, address, phone, email or another business value. |
-| Advanced filtering | Expand **Advanced filters** for multiple categories/locations, neighborhoods, contacts, rating range, review counts, status, batch and discovery dates. Collapsing keeps your filters. |
+| Advanced filtering | Expand **Advanced filters** for category any/all matching, locations, searchable neighborhood selections, contacts, rating range, review counts, status, batch and calendar/time selectors. Collapsing keeps your filters. |
 | Sort | Click a column heading; numeric fields sort numerically. |
 | Read details | Click a business or review row to open its details in a separate dialog. |
 | Refresh one record | Use **Refresh selected**, or **Refresh saved details** in the dialog. |
 | Refresh everything | Use **Refresh all** to reload businesses, reviews and categories from SQLite. |
 | Open Google Maps | Choose **Open Google Maps** in the business details dialog. |
-| Export | Open **Export…** and choose matching or selected rows. CSV is the default; Advanced filters includes TSV/JSON/HTML and column choices. |
+| Export | Open **Export…** and choose matching or selected rows. Choose CSV/TSV/JSON/HTML beside **Export…**. Column choices are under Advanced filters. |
 | Select several rows | Ctrl/Shift-click rows; this selects rows without opening dialogs. |
 | Copy | Use **Copy selected**, or select/copy text in the details dialog. |
 
-The former Extracted data page is merged into Explore. All business filters also
+The former Extracted data and Area research pages are merged into Explore. All business filters also
 restrict associated reviews and filtered exports. A few useful columns appear by
 default; all fields remain available in dialogs and under Advanced filters.
+
+Minimum and maximum ratings have sliders with exact numeric inputs. **Settings**
+holds database switching/current database and app-wide date/time display formats.
+Calendar/time bounds use UTC; raw stored/exported values remain unchanged.
 
 Refresh buttons read saved data; they do not run another Google search. To repeat
 completed extraction jobs, enable **Revisit completed searches** before starting.
@@ -181,11 +187,10 @@ with a temporary demonstration database.
 | Page | Purpose |
 | --- | --- |
 | **Start** | Category, location, Choose area on map dialog and Start extraction, with optional controls under Advanced. |
-| **Area research** | Businesses within the area chosen on Start, descriptive statistics and comparisons. Provider configuration lives in Settings. |
-| **Explore** | Large business/review tables, basic search/category/rating, expandable advanced filters, details dialogs and exports. |
+| **Explore** | Business/review tables, searchable category/neighborhood selections, rating sliders, map-circle filtering, area statistics/comparisons, details and exports. |
 | **Extraction / batches** | Current search, job progress, new/existing listings, stop control, dated history and your result assessments. |
 | **AI planner** | Translate a request into JSON, review its searches, run them sequentially, and save responses and ratings locally. |
-| **Settings** | Map/data providers, optional Google Places key and explicit provider requests, plus AI model/key, browser AI URL and local MCP configuration. |
+| **Settings** | Current database and database switching, shared date/time formats, map/data providers, optional Google Places key and explicit provider requests, plus AI model/key, browser AI URL and local MCP configuration. |
 
 Select a batch and choose **Show selected batch in Explore** to filter its saved
 businesses, associated reviews and filtered exports. **Refresh all** still loads
@@ -204,10 +209,10 @@ prompt**, and paste it into your preferred browser AI. This needs no API key and
 can use the browser service's available free tier. Manual JSON plans also work. AI does not import
 business lists or replace extraction. Stop cancels the remaining plan queue.
 
-For OpenAI API planning, enter your model and session-only API key in **Settings**
+For OpenAI API planning, enter your model and API key in **Settings**
 (or set `OPENAI_API_KEY`), then use **Generate with OpenAI API (paid)**. Only your
 planning request and schema are sent. Review the response before running searches.
-Model access and charges depend on your API account. Plans, responses, ratings and
+Model access and charges depend on your API account. Settings also provides a password-protected local key vault, monthly request/token limits and usage statistics; see the [API vault guide](GUI_README.md#local-api-vault-and-limits). Plans, responses, ratings and
 notes stay in the private local history; do not enter secrets into planning text.
 
 For a **local MCP host**, optionally install `requirements-mcp.txt`, copy the
@@ -236,7 +241,7 @@ project and are not independent validation of this fork.
 ## Data and local files
 
 The scraper stores results locally in `state.sqlite3` and its output files. The GUI
-can open another scraper database. GUI preferences are saved in the operating
+can open another scraper database through **Settings → Database**. GUI preferences are saved in the operating
 system's application settings. Browsing uses a read-only database connection;
 extraction writes data through the original scraper. GUI batch and planning history
 is stored separately in `<database>.explorer.sqlite3`; back it up alongside your

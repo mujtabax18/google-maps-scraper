@@ -179,7 +179,7 @@ class DesktopTests(unittest.TestCase):
                 window.settings_page.google_key.setText('example-session-key')
                 fetch.assert_not_called()
                 window.settings_page.load_comparison.click()
-                fetch.assert_called_once_with('example-session-key', '')
+                fetch.assert_called_once_with('example-session-key', '', window.settings_page.api_accounts.usage)
         finally:
             window.close()
 
@@ -212,7 +212,7 @@ class DesktopTests(unittest.TestCase):
             self.assertNotIn('Extracted data', [window.pages_nav.tabText(i) for i in range(window.pages_nav.count())])
             self.assertFalse(hasattr(window, 'extracted_data'))
             self.assertFalse(page.advanced_panel.isVisible())
-            self.assertGreater(page.tables[0].height(), page.height() * .7)
+            self.assertGreater(page.tables[0].height(), page.height() * .65)
             self.assertTrue(page.tables[0].isColumnHidden(BUSINESS_FIELDS.index('cid')))
             self.assertFalse(page.details_dialog.isVisible())
             table = page.tables[0]
@@ -337,27 +337,30 @@ class DesktopTests(unittest.TestCase):
         try:
             self.wait_for(lambda: window.loader is None)
             dropdown = window.category_filter
-            self.assertEqual(dropdown.count(), 4)
-            dentist = dropdown.findData('dentist')
-            self.assertEqual(dropdown.itemText(dentist), 'Dentist (2)')
-            dropdown.setCurrentIndex(dentist)
+            def select(key):
+                dropdown.clear_filter()
+                item = next(dropdown.item(i) for i in range(dropdown.count()) if dropdown.item(i).data(Qt.ItemDataRole.UserRole) == key)
+                item.setCheckState(Qt.CheckState.Checked)
+                return item
+            self.assertEqual(dropdown.count(), 3)
+            self.assertEqual(select('dentist').text(), 'Dentist (2)')
             self.assertEqual(window.proxies[0].rowCount(), 2)
             self.assertEqual(window.proxies[1].rowCount(), 1)
             window.search.setText('Alpha')
             self.assertEqual(window.proxies[0].rowCount(), 1)
             window.search.clear()
             window.accept_data(*read_data(self.path))
-            self.assertEqual(dropdown.currentData(), 'dentist')
-            dropdown.setCurrentIndex(dropdown.findData('dental clinic'))
+            self.assertEqual(dropdown.checked(), {'dentist'})
+            select('dental clinic')
             self.assertEqual(window.proxies[0].rowCount(), 1)
             self.assertEqual(window.proxies[1].rowCount(), 0)
-            dropdown.setCurrentIndex(0)
+            dropdown.clear_filter()
             self.assertEqual(window.proxies[0].rowCount(), 3)
             self.assertEqual(window.proxies[1].rowCount(), 1)
-            dropdown.setCurrentIndex(dropdown.findData('dentist'))
+            select('dentist')
             window.accept_data([], [])
-            self.assertEqual(dropdown.currentData(), '')
-            self.assertEqual(dropdown.count(), 1)
+            self.assertEqual(dropdown.checked(), set())
+            self.assertEqual(dropdown.count(), 0)
         finally:
             window.close()
 
@@ -463,7 +466,7 @@ class DesktopTests(unittest.TestCase):
             self.assertNotIn('400', rows)
             self.assertEqual(window.models[1].rows[0]['text'], 'Updated review')
             self.assertEqual(window.current['cid'], '100')
-            self.assertGreaterEqual(window.category_filter.findData('clinic'), 0)
+            self.assertIn('clinic', {window.category_filter.item(i).data(Qt.ItemDataRole.UserRole) for i in range(window.category_filter.count())})
             self.assertTrue(window.refresh_all_button.isEnabled())
 
             window.refresh_all_button.click()
@@ -809,6 +812,117 @@ runpy.run_module('desktop_gui.runner', run_name='__main__')
                 page.export(False)
                 warning.assert_called_once()
             self.assertEqual(self.path.read_bytes(), before)
+        finally:
+            window.close()
+
+    def test_area_filters_the_shared_business_review_export_snapshot(self):
+        from desktop_gui.area_geometry import AreaSelection
+        from desktop_gui.area_workspace import GOOGLE
+        with closing(sqlite3.connect(self.path)) as con:
+            con.execute("UPDATE places SET lat=0, lng=0, categories='Clinic', neighborhood='North' WHERE cid='100'")
+            con.execute("UPDATE places SET lat=1, lng=1, categories='Cafe', neighborhood='South' WHERE cid='200'")
+            con.commit()
+        window = Window(self.path)
+        try:
+            self.wait_for(lambda: window.loader is None)
+            page = window.explore_page
+            self.assertNotIn('Area research', [window.pages_nav.tabText(i) for i in range(window.pages_nav.count())])
+            self.assertIs(page.tabs.widget(3), window.area_research)
+            self.assertIs(window.open_db.parent(), window.settings_page.database_label.parent())
+            self.assertFalse(page.isAncestorOf(window.open_db))
+            self.assertFalse(page.isAncestorOf(window.db_label))
+            with patch.object(window, 'load_data') as load, patch.object(window.process, 'start') as start:
+                page.set_area(AreaSelection(0, 0, 2), 'Example circle')
+                self.assertEqual(page.proxies[0].rowCount(), 1)
+                self.assertEqual(page.proxies[1].rowCount(), 1)
+                page.use_all_columns()
+                self.assertEqual([r['cid'] for r in page.export_data()[0]], ['100'])
+                self.assertEqual(window.area_research.report.missing_coordinates, 1)
+                self.assertEqual(window.area_research.report.outside, 1)
+                page.minimum.slider.setValue(49)
+                self.assertEqual(page.proxies[0].rowCount(), 0)
+                self.assertEqual(page.proxies[1].rowCount(), 0)
+                self.assertEqual(len(window.area_research.report.rows), 0)
+                page.minimum.setValue(0)
+                page.neighborhoods.select('none')
+                self.assertEqual(page.proxies[0].rowCount(), 0)
+                page.neighborhoods.clear_filter()
+                window.settings_page.provider_source.setCurrentIndex(window.settings_page.provider_source.findData(GOOGLE))
+                self.assertEqual(page.proxies[0].rowCount(), 1)
+                self.assertEqual(page.proxies[1].rowCount(), 1)
+                page.area_enabled.setChecked(False)
+                self.assertEqual(page.proxies[0].rowCount(), 3)
+                page.reset()
+                self.assertFalse(page.area_enabled.isChecked())
+                load.assert_not_called()
+                start.assert_not_called()
+        finally:
+            window.close()
+
+    def test_explore_map_selection_preserves_start_and_cancel_preserves_filters(self):
+        from desktop_gui.area_geometry import AreaSelection
+        window = Window(self.path)
+        window.show()
+        try:
+            self.wait_for(lambda: window.loader is None)
+            page = window.explore_page
+            window.category.setText('Dentists')
+            window.location.setText('Example City')
+            window.pages_nav.setCurrentWidget(page)
+            with patch('desktop_gui.geographic_map.GeographicMap.enable_tiles'), patch.object(window, 'load_data') as load, patch.object(window.process, 'start') as start:
+                page.choose_area.click()
+                window.map_dialog.set_area(AreaSelection(0, 0, 2), 'Example circle')
+                window.map_dialog.use_area.click()
+                self.assertIs(window.pages_nav.currentWidget(), page)
+                self.assertEqual(window.location.text(), 'Example City')
+                self.assertIsNone(window.selected_scrape_area)
+                self.assertTrue(page.area_enabled.isChecked())
+                page.choose_area.click()
+                window.map_dialog.set_area(AreaSelection(10, 10, 3), 'Canceled circle')
+                window.map_dialog.reject()
+                self.assertEqual(page.area_tools.area, AreaSelection(0, 0, 2))
+                load.assert_not_called()
+                start.assert_not_called()
+        finally:
+            window.close()
+
+    def test_global_date_format_updates_all_views_without_reloading_saved_data(self):
+        from PySide6.QtCore import QSettings
+        from desktop_gui.date_display import DateDisplay
+        from desktop_gui.area_geometry import AreaSelection
+        preferences = QSettings(str(self.path.with_suffix('.ini')), QSettings.Format.IniFormat)
+        with closing(sqlite3.connect(self.path)) as con:
+            con.execute("UPDATE places SET added='2026-12-04T13:30:25+01:00', lat=0, lng=0 WHERE cid='100'")
+            con.commit()
+        with patch('desktop_gui.app.QSettings', return_value=preferences):
+            window = Window(self.path)
+        try:
+            self.wait_for(lambda: window.loader is None)
+            page = window.explore_page
+            page.since.setText('2026-12-04T12:30:00Z')
+            page.until.setText('2026-12-04T12:31:00Z')
+            key = window.dashboard.history.start('Example search')
+            window.dashboard.history.finish(key, 'Stopped')
+            window.planner.history.save_plan('Manual', 'Example request', '{}', None)
+            page.set_details(window.models[0].rows[0])
+            with patch.object(window, 'load_data') as load:
+                settings = window.settings_page
+                settings.date_format.setCurrentIndex(settings.date_format.findData('dd/MM/yyyy'))
+                settings.time_format.setCurrentIndex(settings.time_format.findData('h:mm:ss AP'))
+                expected = '04/12/2026 12:30:25 PM UTC'
+                model = window.models[0]
+                self.assertEqual(model.data(model.index(0, BUSINESS_FIELDS.index('added'))), expected)
+                self.assertIn(expected, page.info.toPlainText())
+                self.assertIn('dd/MM/yyyy', page.since.editor.displayFormat())
+                self.assertEqual(page.proxies[0].rowCount(), 1)
+                self.assertEqual(page.proxies[1].rowCount(), 1)
+                self.assertEqual(window.dashboard.table.item(0, 1).text(), window.date_display.format(window.dashboard.history.rows()[0]['started']))
+                self.assertIn(window.date_display.format(window.planner.history.plans()[0]['created']), window.planner.saved.itemText(0))
+                self.assertEqual(DateDisplay(preferences).pattern, 'dd/MM/yyyy h:mm:ss AP')
+                page.set_area(AreaSelection(0, 0, 2), 'Example area')
+                window.area_research.keep_comparison()
+                self.assertIn('rating=', window.area_research.comparison_table.item(0, 0).text())
+                load.assert_not_called()
         finally:
             window.close()
 

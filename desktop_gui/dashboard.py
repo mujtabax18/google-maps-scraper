@@ -6,13 +6,15 @@ from PySide6.QtWidgets import (
 )
 from .history import History
 from .timefilter import parse_time
+from .date_display import DateTimeFilter
 
 
 class Dashboard(QWidget):
     batch_selected = Signal(object)
 
-    def __init__(self, database):
+    def __init__(self, database, display):
         super().__init__()
+        self.display = display
         self.history = History(database)
         self.active = None
         self.total = None
@@ -38,10 +40,8 @@ class Dashboard(QWidget):
         filters = QHBoxLayout()
         self.search = QLineEdit()
         self.search.setPlaceholderText('Filter batch searches or status')
-        self.since = QLineEdit()
-        self.since.setPlaceholderText('From UTC: YYYY-MM-DD HH:MM')
-        self.until = QLineEdit()
-        self.until.setPlaceholderText('Until UTC: YYYY-MM-DD HH:MM')
+        self.since = DateTimeFilter(display, 'From')
+        self.until = DateTimeFilter(display, 'Until')
         for field in (self.search, self.since, self.until):
             filters.addWidget(field)
             field.textChanged.connect(self.reload)
@@ -118,7 +118,7 @@ class Dashboard(QWidget):
         self.table.setRowCount(len(self.rows))
         for i, row in enumerate(self.rows):
             for j, key in enumerate(('search', 'started', 'ended', 'status', 'found', 'new', 'existing', 'quality')):
-                self.table.setItem(i, j, QTableWidgetItem(str(row[key]) if row[key] is not None else ''))
+                self.table.setItem(i, j, QTableWidgetItem(str(self.display.field(key, row[key])) if row[key] is not None else ''))
         self.table.resizeColumnsToContents()
         self.table.blockSignals(False)
         if selected:

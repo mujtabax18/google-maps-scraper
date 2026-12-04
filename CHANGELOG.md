@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-04 — Area tools merged into Explore and easier filters
+
+- Removed the separate Area research page. Explore's map-circle filter now applies
+  to saved businesses, associated reviews, copies and exports; statistics and
+  comparisons live inside Explore. Optional provider observations stay separate.
+- Added large searchable category/neighborhood dropdowns, removable tags, Select
+  all / Select none / Invert, and rating sliders with precise numeric inputs.
+- Added calendar/time selectors and shared persistent date/time display preferences
+  in Settings, with readable format examples and UTC instants preserved.
+- Moved database identity/switching to Settings and export format beside Export.
+  Retained explicit refresh, upstream CLI and scraper, and optional Qt.
+- Updated offline regressions, documentation and fictional theme screenshots.
+
+## 2026-12-04 — Encrypted API vault and local usage limits
+
+- Added a password-protected local vault for OpenAI, Google Places and named
+  additional providers, with explicit save, replace, delete, unlock and lock.
+- Added persistent UTC-month request limits, OpenAI input/output token reporting,
+  configurable output caps and conservative reservations for unknown usage.
+  Calls blocked by local limits are not sent; environment keys use the same limits.
+- Added offline persistence, tamper/password, concurrent-limit and request-accounting
+  checks, user documentation and fictional Light/Dark Settings screenshots.
+- This user-requested persistence replaces the earlier session-only key policy.
+  Custom-provider storage does not add integrations; local estimates are not
+  provider billing caps. Original scraper and CLI are unchanged.
+
 ## Unified Explore with optional advanced filters — 2026-12-04
 
 - Merged Extracted data into Explore and removed the duplicate tab/filter pipeline.

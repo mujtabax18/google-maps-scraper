@@ -13,7 +13,8 @@ from .planning import browser_prompt, validate_plan, openai_response
 class SettingsPage(QWidget):
     open_url = Signal(str)
     load_area_data = Signal()
-    def __init__(self, preferences):
+    open_database = Signal()
+    def __init__(self, preferences, display=None):
         super().__init__()
         self.preferences = preferences
         outer = QVBoxLayout(self)
@@ -26,6 +27,42 @@ class SettingsPage(QWidget):
         title = QLabel('Settings')
         title.setObjectName('title')
         layout.addWidget(title)
+        database_box = QGroupBox('Database')
+        database_form = QFormLayout(database_box)
+        self.database_label = QLabel()
+        self.database_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.database_label.setWordWrap(True)
+        self.database_button = QPushButton('Open database…')
+        self.database_button.clicked.connect(self.open_database.emit)
+        database_form.addRow('Current database', self.database_label)
+        database_form.addRow(self.database_button)
+        database_hint = QLabel('Switch the saved dataset here. Browsing is read-only. Refresh selected / Refresh all in Explore reload saved records; they do not scrape.')
+        database_hint.setWordWrap(True)
+        database_form.addRow(database_hint)
+        layout.addWidget(database_box)
+        from .date_display import DATE_FORMATS, TIME_FORMATS
+        self.date_display = display
+        date_box = QGroupBox('Date and time display')
+        date_form = QFormLayout(date_box)
+        self.date_format, self.time_format = QComboBox(), QComboBox()
+        for pattern, example in zip(DATE_FORMATS, ['2026-12-04 (year-month-day)', '04/12/2026 (day/month/year)', '12/04/2026 (month/day/year)', '04 Dec 2026 (day month year)']):
+            self.date_format.addItem(example, pattern)
+        for pattern, example in zip(TIME_FORMATS, ['16:30 (24 hours)', '16:30:00 (24 hours with seconds)', '4:30 PM (12 hours)', '4:30:00 PM (12 hours with seconds)']):
+            self.time_format.addItem(example, pattern)
+        if display:
+            self.date_format.setCurrentIndex(self.date_format.findData(display.date_format))
+            self.time_format.setCurrentIndex(self.time_format.findData(display.time_format))
+        date_form.addRow('Date format', self.date_format)
+        date_form.addRow('Time format', self.time_format)
+        self.date_preview = QLabel()
+        date_form.addRow('Preview (UTC)', self.date_preview)
+        hint = QLabel('Applies across tables, details, history and date/time selectors. Times use UTC. Stored records and raw exports retain their original values; relative review dates remain as supplied.')
+        hint.setWordWrap(True)
+        date_form.addRow(hint)
+        self.date_format.currentTextChanged.connect(self.save_date_format)
+        self.time_format.currentTextChanged.connect(self.save_date_format)
+        self.update_date_preview()
+        layout.addWidget(date_box)
         map_box = QGroupBox('Maps and optional data providers')
         map_form = QFormLayout(map_box)
         map_hint = QLabel('The map picker uses OpenStreetMap with free Photon location search. No key is needed.\nStart extraction always uses the existing scraper. Optional comparison sources are configured here only.')
@@ -37,17 +74,17 @@ class SettingsPage(QWidget):
             self.provider_source.addItem(name, name)
         saved_source = str(preferences.value('maps/data_source', SAVED))
         self.provider_source.setCurrentIndex(max(0, self.provider_source.findData(saved_source)))
-        map_form.addRow('Area research data', self.provider_source)
+        map_form.addRow('Area comparison data', self.provider_source)
         self.google_box = QGroupBox('Google Places API (optional, paid)')
         google_form = QFormLayout(self.google_box)
         self.google_key = QLineEdit()
         self.google_key.setEchoMode(QLineEdit.EchoMode.Password)
-        self.google_key.setPlaceholderText('Session only; never saved')
+        self.google_key.setPlaceholderText('Enter a key or unlock the local vault')
         google_form.addRow('Google API key', self.google_key)
         self.google_type = QLineEdit()
         self.google_type.setPlaceholderText('Optional: restaurant, dentist, cafe')
         google_form.addRow('Place type', self.google_type)
-        paid_hint = QLabel('Enable Places API (New) and billing. Loading comparison data makes one paid request, at most 20 results. Keys and responses stay in memory; no automatic requests or retries.')
+        paid_hint = QLabel('Enable Places API (New) and billing. Loading comparison data makes one paid request, at most 20 results. Responses stay in memory; keys can be saved in the encrypted vault. No automatic requests or retries.')
         paid_hint.setWordWrap(True)
         google_form.addRow(paid_hint)
         google_docs = QPushButton('Google API setup guide ↗')
@@ -74,7 +111,7 @@ class SettingsPage(QWidget):
         self.provider_source.currentIndexChanged.connect(self.update_provider_controls)
         self.update_provider_controls()
         layout.addWidget(QLabel('Optional AI planning'))
-        hint = QLabel('AI prepares search text only. Manual extraction and browser copy/paste work without an API key.\nOpenAI API calls may incur charges. Only your planning request and schema are sent, not your saved businesses.\nAPI keys stay in memory for this session or come from OPENAI_API_KEY; they are never saved in preferences or history.')
+        hint = QLabel('AI prepares search text only. Manual extraction and browser copy/paste work without an API key.\nOpenAI API calls may incur charges. Only your planning request and schema are sent, not your saved businesses.\nKeys can be saved in the password-protected local vault below, or supplied with OPENAI_API_KEY.')
         hint.setWordWrap(True)
         layout.addWidget(hint)
         form = QFormLayout()
@@ -82,7 +119,7 @@ class SettingsPage(QWidget):
         self.model.setPlaceholderText('Your OpenAI model supporting structured outputs')
         self.key = QLineEdit()
         self.key.setEchoMode(QLineEdit.EchoMode.Password)
-        self.key.setPlaceholderText('Session only · or use OPENAI_API_KEY')
+        self.key.setPlaceholderText('Enter a key, unlock vault, or use OPENAI_API_KEY')
         self.browser = QLineEdit(str(preferences.value('ai/browser', 'https://chatgpt.com/')))
         form.addRow('OpenAI model', self.model)
         form.addRow('API key', self.key)
@@ -96,6 +133,9 @@ class SettingsPage(QWidget):
         layout.addWidget(clear)
         self.message = QLabel()
         layout.addWidget(self.message)
+        from .api_settings import ApiSettings
+        self.api_accounts = ApiSettings({'openai': self.key, 'google_places': self.google_key})
+        layout.addWidget(self.api_accounts)
         layout.addWidget(QLabel('Local MCP connection · optional installation: python -m pip install -r requirements-mcp.txt'))
         self.mcp_config = QPlainTextEdit()
         self.mcp_config.setReadOnly(True)
@@ -107,6 +147,15 @@ class SettingsPage(QWidget):
         hint.setWordWrap(True)
         layout.addWidget(hint)
         layout.addStretch()
+
+    def save_date_format(self, *_):
+        if self.date_display:
+            self.date_display.set_formats(self.date_format.currentData(), self.time_format.currentData())
+        self.update_date_preview()
+
+    def update_date_preview(self):
+        if self.date_display:
+            self.date_preview.setText(self.date_display.format('2026-12-04T16:30:00Z'))
 
     def update_provider_controls(self):
         from .area_workspace import SAVED, OSM, GOOGLE
@@ -123,20 +172,21 @@ class SettingsPage(QWidget):
             return
         self.preferences.setValue('ai/model', self.model.text().strip())
         self.preferences.setValue('ai/browser', url.toString())
-        self.message.setText('Saved model and browser preference. API key remains session-only.')
+        self.message.setText('Saved model and browser preference. Use Save encrypted key below to persist the key.')
 
 
 class PlannerWorker(QThread):
     result = Signal(str)
     failed = Signal(str)
 
-    def __init__(self, text, model, key):
+    def __init__(self, text, model, key, usage=None):
         super().__init__()
         self.text, self.model, self.key = text, model, key
+        self.usage = usage
 
     def run(self):
         try:
-            self.result.emit(openai_response(self.text, self.model, self.key))
+            self.result.emit(openai_response(self.text, self.model, self.key, usage_store=self.usage))
         except Exception as exc:
             self.failed.emit(str(exc))
         finally:
@@ -287,7 +337,7 @@ class PlannerPage(QWidget):
         except ValueError as exc:
             self.message.setText(str(exc))
             return
-        self.worker = PlannerWorker(text, self.settings.model.text(), self.settings.key.text())
+        self.worker = PlannerWorker(text, self.settings.model.text(), self.settings.key.text(), self.settings.api_accounts.usage)
         self.worker.result.connect(self.api_result)
         self.worker.failed.connect(self.api_failed)
         self.worker.finished.connect(self.worker_finished)
@@ -316,7 +366,7 @@ class PlannerPage(QWidget):
         selected = preferred if isinstance(preferred, str) else old['id'] if old else None
         self.saved.clear()
         for row in self.history.plans():
-            self.saved.addItem(f"{row['created']} · {row['source']} · {row['quality']} · {row['request'][:65]}", row)
+            self.saved.addItem(f"{self.settings.date_display.format(row['created']) if self.settings.date_display else row['created']} · {row['source']} · {row['quality']} · {row['request'][:65]}", row)
         for i in range(self.saved.count()):
             if self.saved.itemData(i)['id'] == selected:
                 self.saved.setCurrentIndex(i)

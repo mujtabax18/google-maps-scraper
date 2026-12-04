@@ -39,8 +39,11 @@ def fill_table(widget, rows):
     widget.setRowCount(len(rows))
     for i, row in enumerate(rows):
         for j, value in enumerate(row):
-            widget.setItem(i, j, QTableWidgetItem(str(value)))
-    widget.resizeColumnsToContents()
+            item = QTableWidgetItem(str(value))
+            item.setToolTip(str(value))
+            widget.setItem(i, j, item)
+    for column in range(1, widget.columnCount()):
+        widget.resizeColumnToContents(column)
     widget.blockSignals(False)
 
 
@@ -48,12 +51,15 @@ class ProviderWorker(QThread):
     result = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, source, area, key='', place_type=''):
+    def __init__(self, source, area, key='', place_type='', usage=None):
         super().__init__()
         self.source, self.area, self.key, self.place_type = source, area, key, place_type
+        self.usage = usage
 
     def run(self):
         try:
+            if self.source == GOOGLE and self.usage is not None:
+                self.usage.reserve('google_places')
             call = (lambda: map_providers.osm_businesses(self.area)) if self.source == OSM else (lambda: map_providers.google_businesses(self.area, self.key, self.place_type))
             self.result.emit(call())
         except ValueError as exc:
@@ -72,9 +78,13 @@ class AreaWorkspace(QWidget):
     status_changed = Signal(str)
     busy_changed = Signal(bool)
 
-    def __init__(self, parent=None, *, demo=False):
+    def __init__(self, parent=None, *, demo=False, display=None, embedded=False):
         super().__init__(parent)
         self.demo, self.worker = demo, None
+        self.display, self.embedded = display, embedded
+        self.filter_description = ''
+        if display:
+            display.changed.connect(self.reformat_times)
         self._area = AreaSelection(0, 0, 2) if demo else None
         self.area_name = 'Example district' if demo else 'No area selected'
         self.data_source = SAVED
@@ -143,6 +153,22 @@ class AreaWorkspace(QWidget):
         layout.addWidget(text_label('Counts describe available records, not all businesses. Missing coordinates are excluded. These figures do not measure demand, profitability or market saturation.'))
         self.category.currentIndexChanged.connect(self.render)
         self.update_categories()
+        if embedded:
+            heading.hide()
+            self.category.hide()
+            self.refresh.hide()
+            self.refresh_one.hide()
+            self.views.setTabText(0, 'Optional provider listings')
+            self.views.setCurrentIndex(1)
+
+    def reformat_times(self):
+        self.render()
+        # Comparisons keep raw instants, reformatted whenever preferences change.
+        fill_table(self.comparison_table, self.formatted_comparisons())
+
+    def formatted_comparisons(self):
+        return [[description + ' / ' + (self.display.format(instant) if self.display and instant else instant or 'saved snapshot'), *values]
+                for description, instant, values in self.comparisons] if self.embedded else self.comparisons
 
     @property
     def area(self):
@@ -188,7 +214,7 @@ class AreaWorkspace(QWidget):
         self.category.blockSignals(False)
         self.render()
 
-    def fetch_data(self, key='', place_type=''):
+    def fetch_data(self, key='', place_type='', usage=None):
         if self.demo or self.worker is not None or self.data_source == SAVED:
             return
         if self.area is None:
@@ -199,7 +225,7 @@ class AreaWorkspace(QWidget):
         self.fetched_area = None
         self.render()
         self.request_context = source, area
-        worker = self.worker = ProviderWorker(source, area, key, place_type)
+        worker = self.worker = ProviderWorker(source, area, key, place_type, usage)
         worker.result.connect(self.accept_provider)
         worker.failed.connect(self.notify)
         worker.finished.connect(self.worker_finished)
@@ -213,9 +239,9 @@ class AreaWorkspace(QWidget):
             return
         self.provider_rows = rows
         self.fetched_area = self.area
-        self.fetched_at = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+        self.fetched_at = datetime.now(timezone.utc).isoformat()
         self.update_categories()
-        self.notify('Comparison data loaded. View Area research for results; data stays in memory.')
+        self.notify('Comparison data loaded. View Explore → Area statistics / comparisons for results; data stays in memory.')
 
     def worker_finished(self):
         self.worker.deleteLater()
@@ -229,16 +255,20 @@ class AreaWorkspace(QWidget):
         report = self.report = analyze(rows if area else [], area or AreaSelection(0, 0, 2), self.category.currentData() or '')
         self.matches = report.rows
         stale = area is None or (source != SAVED and self.fetched_area != area)
-        self.area_summary.setText(f'{self.area_name} · {area.radius_km:g} km radius' if area else 'Choose an area from Start to see its statistics.')
+        self.area_summary.setText((f'{self.area_name} · {area.radius_km:g} km radius' + (' · Statistics describe this circle; use the checkbox above to restrict table results.' if self.embedded else '')) if area else 'Choose an area on the map to see its statistics.')
         coverage = ('Saved snapshot · Refresh reads SQLite; it does not search again.' if source == SAVED else
                     'Nearby Search sample, at most 20 results; NOT a total business count.' if source == GOOGLE else
                     'OpenStreetMap contributors / ODbL · selected named commercial features only; feature centers and coverage vary.')
-        self.coverage.setText(f'{source} · {coverage}' + ('\nLoad comparison data in Settings for the current area.' if stale and source != SAVED else ('\n' + self.fetched_at if self.fetched_at else '')))
+        self.coverage.setText(f'{source} · {coverage}' + ('\nLoad comparison data in Settings for the current area.' if stale and source != SAVED else ('\n' + (self.display.format(self.fetched_at) if self.display else self.fetched_at) if self.fetched_at else '')))
         self.google_credit.setVisible(source == GOOGLE)
         credits = '; '.join(str(a.get('provider', '')) + ' ' + str(a.get('providerUri', '')) for row in rows for a in row.get('attributions', []) if isinstance(a, dict))
         self.google_credit.setText('Google Maps' + (' · ' + credits if credits else ''))
-        self.refresh.setVisible(source == SAVED)
-        self.refresh_one.setVisible(source == SAVED)
+        if self.embedded:
+            self.category.setVisible(source != SAVED)
+            self.views.setTabVisible(0, source != SAVED)
+            self.views.tabBar().setVisible(source != SAVED)
+        self.refresh.setVisible(source == SAVED and not self.embedded)
+        self.refresh_one.setVisible(source == SAVED and not self.embedded)
         mean = f'{report.mean_rating:.2f} ({report.rated_count} rated)' if report.mean_rating is not None else 'Unavailable'
         self.stats.setText(f'{len(report.rows)} matching records · {report.density:.2f} records/km² · Mean rating: {mean}\n'
                            f'Review total: {report.review_total} · Missing ratings: {report.missing_ratings} · Missing review counts: {report.missing_review_counts}\n'
@@ -283,10 +313,15 @@ class AreaWorkspace(QWidget):
         mean = '—' if report.mean_rating is None else f'{report.mean_rating:.2f}'
         name = self.compare_name.text().strip() or self.area_name
         description = f'{name} / {self.data_source} / {self.category.currentText()} / {self.fetched_at or "saved snapshot"}'
-        self.comparisons.append([description, f'{area.radius_km:g} km', len(report.rows), f'{report.density:.2f}', mean])
+        values = [f'{area.radius_km:g} km', len(report.rows), f'{report.density:.2f}', mean]
+        if self.embedded:
+            description = f'{name} / {self.data_source} / {self.filter_description if self.data_source == SAVED else self.category.currentText()}'
+            self.comparisons.append((description, self.fetched_at, values))
+        else:
+            self.comparisons.append([description, *values])
         self.comparisons = self.comparisons[-10:]
         self.views.setCurrentIndex(1)
-        fill_table(self.comparison_table, self.comparisons)
+        fill_table(self.comparison_table, self.formatted_comparisons())
         self.notify('Comparison kept in memory (latest 10). Compare equivalent sources, categories and collection times.')
 
     def clear_comparisons(self):

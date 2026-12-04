@@ -920,3 +920,195 @@ instructions as based on GPT-6; exact deployed model identifier unavailable.
   were found. The initial staged whitespace check caught extra final blank lines
   in two new GUI modules; removed those without behavior changes and reran the
   staged check successfully. The roadmap PDF remains unstaged.
+
+## 2026-12-04 — Encrypted API credentials, usage and local limits
+
+**Human direction:** Save OpenAI and other API keys locally encrypted, show token
+usage statistics, and provide configurable limits. This explicitly authorizes
+replacing the previous session-only credential policy. **AI identity:** OpenAI
+Codex, identified by this session as based on GPT-6; exact deployed model identifier
+unavailable. Requirements are human-directed; implementation and checks are
+AI-assisted. No independent security audit or manual authorship is claimed.
+
+- Added a Scrypt-derived Fernet vault in Qt's application-local-data directory.
+  Users explicitly create/unlock, save/replace/delete provider keys, and lock/clear
+  active key fields. Passwords/derived keys are never saved. Vault writes use a
+  private temporary file and atomic replacement; changed vault snapshots require
+  unlocking again. Generic provider names support encrypted storage without
+  implying that a new provider integration exists. Closing the app locks it.
+- Added separate SQLite counters and per-provider limits, transactionally reserved
+  before calls: UTC-month attempts, OpenAI input/output tokens, output cap and
+  conservative byte-based input/framing/output allowances. Failures count as
+  attempts; absent usage/timeouts retain allowances. Incomplete/refused replies
+  still record valid returned usage. Environment keys follow the same app limits.
+  Google Places counts requests; free map services and upstream scraping are not
+  covered. Counters contain no keys, prompts or raw responses.
+- Added scrollable Settings controls and documentation covering defaults, explicit
+  key persistence, forgotten passwords, lock/environment/in-flight behavior,
+  unknown reservations and the distinction between app estimates and provider
+  billing controls. Added GUI-only cryptography dependency and third-party notice;
+  excluded encrypted vault files from Git as private artifacts.
+- Applied the Postman api-simulation skill's verification-selection guidance.
+  Existing mocked HTTP boundaries suffice for the changed local accounting and
+  dispatch-prevention behavior; no Postman simulation or remote workspace was
+  created. No live API, scraping or browser call was performed. References checked:
+  https://developers.openai.com/api/reference/resources/responses/methods/create
+  and https://cryptography.io/_/downloads/en/46.0.6/pdf/ .
+- Focused final command:
+  `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -p test_api_accounts.py -v`:
+  **6 tests passed in 0.956 seconds**. Includes encrypted reopen/deletion,
+  password/tamper rejection, private file permissions, month/provider isolation,
+  concurrent budget enforcement, OpenAI returned/unknown usage and no dispatch
+  after limits, Google worker blocking, and Settings save/unlock/lock.
+- An initial full run exposed SQLite ResourceWarnings; added explicit connection
+  closing and verified the focused suite without warnings. Updated the existing
+  GUI routing assertion for the shared usage store. The final full run is recorded
+  below; its result supersedes the initial exploratory run.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: regenerated
+  fictional captures and added Light/Dark API Settings views; inspected both.
+  All screenshot PNGs lack text/EXIF metadata. No user database or actual key was
+  used. `python -m compileall -q desktop_gui tests scripts/capture_screenshots.py`
+  and `git diff --check` passed.
+- Affected: desktop_gui/{api_accounts,api_settings,planner_ui,planning,
+  area_workspace,map_providers,app}.py; tests/{test_api_accounts,test_desktop_gui}.py;
+  requirements-gui.txt, .gitignore, scripts/capture_screenshots.py, fictional
+  screenshots, README.md, GUI_README.md, THIRD_PARTY_NOTICES.md, CHANGELOG.md and
+  this log. Original scraper/CLI/license unchanged; unrelated roadmap PDF retained.
+  No staging, commit, push, hosted automation or external publication performed.
+- Limits: local token allowances are estimates rather than model-specific counts
+  and cannot guarantee a provider billing cap. Other apps/account usage is not
+  included. Custom provider keys have storage only. Vault encryption does not
+  protect keys in a compromised running process; lost passwords cannot recover
+  existing keys. Verification is offline Linux/Qt; live APIs, physical browser,
+  Windows/macOS and independent cryptographic review are unverified.
+
+Final verification:
+
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`:
+  **59 tests in 116.677 seconds; 58 passed, one optional MCP SDK test skipped**.
+  No SQLite ResourceWarnings in this run. The earlier exploratory full process
+  ended with exit 143 before completion; no full-suite pass is claimed for it.
+- Focused six-test run covers the final redundant-lock cleanup, which has no
+  behavioral effect. Final `git diff --check` passed. No changes to original
+  scraper, CLI, original requirements, license or hosted workflows.
+
+## 2026-12-04 — Merge area tools into Explore and improve filter usability
+
+**Human direction:** Merge area searching/filtering with Explore's saved data and
+remove the separate area page. Replace cramped category/neighborhood lists with
+searchable dropdowns, removable tags and select all/none/inverse; add rating sliders,
+calendar/time selectors and app-wide date/time display preferences; place export
+format beside Export and move database information/switching into Settings.
+**AI identity:** OpenAI Codex, identified by this session's instructions as based
+on GPT-6; exact deployed model identifier unavailable. Human requirements are
+separate from generated implementation and verification; no independent audit or
+manual authorship is claimed.
+
+- Removed the Area research navigation tab and embedded descriptive statistics /
+  comparisons in Explore. The selected map circle combines with existing business
+  filters and propagates to associated reviews, copied selections and exports.
+  Missing/invalid coordinates and records outside the circle are excluded when
+  enabled. Reset disables the circle; Start selection also sets it. Explore's map
+  confirmation stays in Explore without changing Start extraction inputs, starting
+  extraction or reading the database. Cancel preserves the accepted selection.
+- Saved data uses the existing tables/details dialogs. Area statistics describe
+  the circle plus other Explore filters, with an explicit explanation when table
+  radius restriction is unchecked. Comparisons retain filter descriptions and
+  source/fetch context; long descriptions use tooltips so numeric columns remain
+  visible. Optional provider observations remain separate, in an internal area
+  tab; provider selection never replaces saved business/review/export records.
+- Added filter_widgets.py: large searchable facet popups, horizontally scrollable
+  removable selection tags, full-list Select all / Select none / Invert, explicit
+  unrestricted category/neighborhood actions and rating sliders synchronized with
+  precise 0.1 numeric inputs. Select none deliberately matches nothing; removing
+  the last tag clears the restriction. Exact case-insensitive comma-separated
+  category semantics and counts are preserved.
+- Added date_display.py: persistent readable date/time format choices and UTC
+  presentation shared by tables, details, batch/planner history, provider fetch
+  times, comparison fetch times and calendar/time filter widgets. Bounds are
+  explicitly enabled, inclusive and independent of display format. Raw timestamps
+  remain in storage, exports and copied raw values; relative review dates remain
+  as supplied. Details still preserve unchanged content, scroll and copy selections.
+- Moved current database/switching to Settings and export type beside Export.
+  No original scraper/CLI change, hosted automation, periodic/completion refresh,
+  embedded browser, staging, commit, push or publication. Existing unrelated
+  uncommitted API-vault work and roadmap PDF are preserved.
+- Initial `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`:
+  59 tests in 141.744 seconds, four failures, one error and one optional skip.
+  Corrected a Python-datetime/Qt conversion that discarded timezone information;
+  use UTC epoch milliseconds instead. Updated tests for the replacement facet API
+  and table space now shared with the circle controls (still over 65% of the page).
+- Second full run: 65 tests in 187.540 seconds, one failure and one optional skip.
+  The new slider-driven filter regression exposed a missing signal when the user
+  moved the slider rather than its numeric input. Fixed its independent previous
+  value tracking and added signal assertions. Focused command:
+  `QT_QPA_PLATFORM=offscreen PYTHONPATH=tests python -m unittest test_desktop_gui.DesktopTests.test_area_filters_the_shared_business_review_export_snapshot test_desktop_gui.DesktopTests.test_global_date_format_updates_all_views_without_reloading_saved_data test_filter_widgets -v`:
+  **5 tests passed in 1.617 seconds**. Final full result follows below.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: regenerated
+  fictional captures, removed the two obsolete research-page images and added
+  searchable-picker and selected-tag captures. Inspected Light/Dark Explore,
+  advanced/tag controls, popup, Settings and statistics; also inspected batch
+  selectors. The 26 PNGs contain no text/EXIF chunks. Captures use only a temporary
+  fictional database and offline map demo, with no user database or provider call.
+- `QT_QPA_PLATFORM=offscreen python gui.py --demo --smoke-test`: exit 0,
+  `Fictional demo startup: OK`. `python -m compileall -q desktop_gui tests scripts/capture_screenshots.py`
+  and `git diff --check` passed. Preserved scraper/CLI/license/base requirements/
+  config/workflow paths have no diff.
+- Affected: desktop_gui/{app,explore,filter_widgets,date_display,area_workspace,
+  dashboard,details,planner_ui,themes}.py; tests/{test_desktop_gui,test_filter_widgets}.py;
+  scripts/capture_screenshots.py; fictional screenshots; README.md, GUI_README.md,
+  CHANGELOG.md, docs/DASHBOARD_CHANGES.md and this log.
+- Limits: Linux/Qt offscreen only, temporary synthetic records and mocked browser /
+  provider boundaries. No live Google scraping, provider/API request, real browser
+  launching, physical desktop interaction, Windows/macOS or independent review was
+  validated. The separate page/control changes are explicitly user-authorized;
+  manual/scoped refresh, provider separation, optional Qt and upstream behavior
+  remain intact. Format settings change presentation, not raw export timestamps.
+
+Additional final checks:
+
+- The first post-fix full process ended with exit 143 before completion, after
+  passing the new integration checks. No complete-suite pass is claimed for that
+  interrupted run. Repeated the exact full-suite command with output captured via
+  `tee` to obtain a completion result below.
+- Original CLI argument parsing succeeded with PySide6/MCP imports deliberately
+  blocked. Current README/guide/changelog/workspace-guide file targets resolve.
+  Final screenshot generation includes 26 fictional PNGs, with both themes of
+  selection tags and dropdowns inspected. No private data or credentials used.
+
+Final complete verification:
+
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v` (captured
+  with `2>&1 | tee /tmp/explore-complete-tests.log`, with shell pipefail enabled):
+  **65 tests in 187.150 seconds; 64 passed, one optional MCP SDK test skipped**.
+  Exit 0. Includes the final slider signal correction, shared area/review/export
+  filtering, map acceptance/cancellation, global UTC format/instant checks, large
+  facet selection/tag/bulk interactions, and prior refresh/CLI/browser regressions.
+- Final `git diff --check` passed. No staging, commit, push or hosted automation.
+
+## 2026-12-04 — Local commit of Explore usability and API settings
+
+**Human direction:** Create a local commit for the completed changes. No push was
+requested. **AI identity:** OpenAI Codex, identified by this session as based on
+GPT-6; exact deployed model identifier unavailable.
+
+- Commit scope includes merged area/Explore filtering, searchable facets/tags and
+  rating/date controls, database/date display settings, export placement, and the
+  existing integrated encrypted API vault/usage-limit changes, with tests, guides
+  and fictional screenshots. The unrelated roadmap PDF remains untracked.
+- Latest complete offline verification: 65 tests in 187.150 seconds, 64 passed
+  and one optional MCP SDK test skipped. Demo startup, compilation, whitespace,
+  original CLI parsing without Qt/MCP and documentation target checks passed.
+  This commit preparation changes only the record; runtime code is unchanged.
+- Git author uses the configured GitHub no-reply identity. Staging uses an explicit
+  source/documentation/screenshot list, followed by staged filename/text review.
+  Private records, databases, exports, keys, local configuration and identifying
+  machine paths are excluded. Original scraper/CLI/license and no-workflow policy
+  remain intact. No push, hosted automation or external publication is included.
+- Staged review covered 49 explicitly listed paths, including two deleted
+  screenshots. Added-text checks found no identifying user paths, credential-like
+  tokens or unexpected email domains. All 22 changed/new staged PNGs lack text/EXIF
+  metadata; fictional screenshot content was inspected during implementation.
+  Staged whitespace and preserved-core/license checks passed. The roadmap PDF is
+  excluded. Sandbox Git metadata writes required execution outside its read-only
+  Git mount; no remote operation is involved.

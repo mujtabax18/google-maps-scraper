@@ -11,7 +11,7 @@ notice and terms are preserved in [LICENSE](LICENSE).
 
 The fork's additions use the same MIT license as the original project. This does
 not relicense their third-party dependencies. PySide6/Qt, shiboken6, curl_cffi,
-requests, and their transitive dependencies retain the license notices distributed
+requests, cryptography, and their transitive dependencies retain the license notices distributed
 with the installed packages. In particular, PySide6/Qt is distributed under its
 applicable Qt commercial and open-source licensing options, rather than this
 repository's MIT license. Consult the packages' bundled notices and the
@@ -37,3 +37,7 @@ requirements. These dependencies are installed separately using
 `requirements-mcp.txt`; their license notices remain with the installed packages.
 No SDK/runtime distribution is bundled in this repository. Direct OpenAI planning
 uses Python's standard library and does not require an OpenAI client package.
+
+The optional GUI vault uses the `cryptography` package for Scrypt and Fernet.
+It retains its distributed Apache-2.0/BSD-3-Clause licensing and bundled notices;
+consult the installed distribution when packaging the application.

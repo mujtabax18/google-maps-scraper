@@ -169,3 +169,16 @@ support CSV/TSV/JSON/HTML. See GUI_README.md for current controls and default fi
 
 Local verification is recorded in AI_DEVELOPMENT_LOG.md. The upstream scraper,
 CLI entry points, optional-Qt boundary and no-hosted-automation rule are unchanged.
+
+
+## Explore area/filter usability revision — 2026-12-04
+
+The owner requested merging Area research into Explore and removing its navigation
+page. Explore now applies a selected circle to its shared business/review/export
+pipeline, with descriptive statistics and comparisons in an internal tab. Optional
+provider observations remain separate from saved/exportable records. Searchable
+facet dropdowns, selection tags, bulk actions, rating sliders and calendar/time
+selectors replace cramped lists and free-text date entry. Settings holds database
+identity/switching and persistent date/time presentation; Export type is beside
+Export. Raw records/exports retain timestamps. See GUI_README.md for current controls
+and AI_DEVELOPMENT_LOG.md for local test and screenshot evidence.

@@ -57,3 +57,6 @@ private/
 local-data/
 .DS_Store
 Thumbs.db
+
+# Encrypted local API credential vaults are private too
+*.vault

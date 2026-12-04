@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from .dashboard import Dashboard
+from .date_display import DateDisplay
 from .planner_ui import PlannerPage, SettingsPage
 from .telemetry import PREFIX
 from .browser import open_in_default_browser
@@ -32,9 +33,16 @@ def label(key):
 
 
 class TableModel(QAbstractTableModel):
-    def __init__(self, fields):
+    def __init__(self, fields, display=None):
         super().__init__()
         self.fields, self.rows = fields, []
+        self.display = display
+        if display:
+            display.changed.connect(self.reformat)
+
+    def reformat(self):
+        if self.rows:
+            self.dataChanged.emit(self.index(0, 0), self.index(len(self.rows) - 1, len(self.fields) - 1), [Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole])
 
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(self.rows)
@@ -51,6 +59,7 @@ class TableModel(QAbstractTableModel):
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole):
             if self.fields[index.column()] == 'owner_claimed':
                 return 'Yes' if value else 'No'
+            value = self.display.field(self.fields[index.column()], value) if self.display else value
             return str(value) if value is not None else ''
         return None
 
@@ -86,6 +95,7 @@ class Window(QMainWindow):
         super().__init__()
         self.demo = demo
         self.preferences = QSettings('MapsExplorer', 'Desktop')
+        self.date_display = DateDisplay(self.preferences)
         self.setWindowTitle('Maps Explorer · Business research')
         self.resize(1500, 940)
         self.db_path = Path(db_path or ROOT / 'state.sqlite3').resolve()
@@ -125,7 +135,7 @@ class Window(QMainWindow):
         outer.addWidget(subtitle)
         self.pages_nav = QTabWidget()
         outer.addWidget(self.pages_nav, 1)
-        self.dashboard = Dashboard(self.db_path)
+        self.dashboard = Dashboard(self.db_path, self.date_display)
         self.dashboard.batch_selected.connect(self.filter_batch)
         self.pages_nav.addTab(self.dashboard, 'Extraction / batches')
         self.selected_scrape_area = None
@@ -133,7 +143,8 @@ class Window(QMainWindow):
         self.map_dialog = None
         self.batch_id = None
         self.plan_queue = []
-        self.settings_page = SettingsPage(self.preferences)
+        self.settings_page = SettingsPage(self.preferences, self.date_display)
+        self.settings_page.open_database.connect(self.choose_database)
         self.settings_page.open_url.connect(self.open_url)
         self.planner = PlannerPage(self.dashboard.history, self.settings_page)
         self.planner.open_url.connect(self.open_url)
@@ -237,7 +248,7 @@ class Window(QMainWindow):
         entry_layout.addWidget(scroll)
         self.pages_nav.insertTab(0, self.start_page, 'Start')
         self.pages_nav.setCurrentWidget(self.start_page)
-        self.models = [TableModel(BUSINESS_FIELDS), TableModel(REVIEW_FIELDS)]
+        self.models = [TableModel(BUSINESS_FIELDS, self.date_display), TableModel(REVIEW_FIELDS, self.date_display)]
         self.logs = QPlainTextEdit()
         self.logs.setReadOnly(True)
         self.logs.setMaximumBlockCount(2500)
@@ -247,8 +258,8 @@ class Window(QMainWindow):
         self.proxies, self.tables = self.explore_page.proxies, self.explore_page.tables
         self.tabs = self.explore_page.tabs
         self.info = self.explore_page.info
-        self.db_label = self.explore_page.source
-        self.open_db = self.explore_page.open_database
+        self.db_label = self.settings_page.database_label
+        self.open_db = self.settings_page.database_button
         self.refresh_selected_button = self.explore_page.refresh_selected_button
         self.refresh_all_button = self.explore_page.refresh_all_button
         self.search = self.explore_page.search
@@ -258,12 +269,11 @@ class Window(QMainWindow):
         self.statusBar().showMessage('Ready · saved data stays available between sessions')
         self.theme_choice.currentTextChanged.connect(self.change_theme)
         QApplication.styleHints().colorSchemeChanged.connect(self.system_theme_changed)
-        from .area_workspace import AreaWorkspace
-        self.area_research = AreaWorkspace(demo=self.demo)
+        self.area_research = self.explore_page.area_tools
         self.area_research.open_url.connect(self.open_url)
         self.area_research.refresh_all.connect(self.refresh)
         self.area_research.refresh_selected.connect(self.refresh_area_business)
-        self.pages_nav.addTab(self.area_research, 'Area research')
+        self.date_display.changed.connect(self.reformat_dates)
         self.settings_page.provider_source.currentIndexChanged.connect(self.configure_area_source)
         self.settings_page.load_area_data.connect(self.load_optional_area_data)
         self.area_research.status_changed.connect(self.settings_page.map_message.setText)
@@ -278,11 +288,20 @@ class Window(QMainWindow):
             self.start.setText('View fictional data')
             self.start.clicked.disconnect()
             self.start.clicked.connect(lambda: self.pages_nav.setCurrentWidget(self.explore_page))
-            self.explore_page.source.setText('FICTIONAL DEMO · All businesses and reviews are invented')
+            self.db_label.setText('FICTIONAL DEMO · All businesses and reviews are invented')
             self.planner.setEnabled(False)
             self.settings_page.setEnabled(False)
         self.apply_theme()
         self.refresh()
+
+    def reformat_dates(self):
+        self.explore_page.update_data()
+        self.dashboard.reload()
+        self.planner.reload()
+        self.render_details()
+        dialog = self.explore_page.review_dialog
+        if dialog.record:
+            dialog.set_record(dialog.record, REVIEW_FIELDS)
 
     def toggle_advanced(self, expanded):
         self.advanced_panel.setVisible(expanded)
@@ -363,7 +382,7 @@ class Window(QMainWindow):
             if model.rows != rows:
                 model.replace(rows)
         self.explore_page.update_data()
-        self.area_research.update_saved(businesses)
+
 
     def filter_batch(self, key):
         page = self.explore_page
@@ -433,30 +452,35 @@ class Window(QMainWindow):
         self.settings_page.load_comparison.setEnabled(not self.demo and not busy and self.settings_page.provider_source.currentData() != SAVED)
 
     def load_optional_area_data(self):
-        self.area_research.fetch_data(self.settings_page.google_key.text(), self.settings_page.google_type.text().strip())
+        self.area_research.fetch_data(self.settings_page.google_key.text(), self.settings_page.google_type.text().strip(), self.settings_page.api_accounts.usage)
 
     def clear_map_selection(self):
         self.use_area.setChecked(False)
         self.selected_scrape_area = None
         self.area_hint.setText('Choose a map area, or type a location above.')
 
-    def open_map_picker(self):
+    def open_map_picker(self, *, for_explore=False):
         from .map_selection import MapSelectionDialog
         if self.process.state() != QProcess.ProcessState.NotRunning:
             return
+        self.map_for_explore = for_explore
         if self.map_dialog is None:
             self.map_dialog = MapSelectionDialog(self, demo=self.demo)
             self.map_dialog.open_url.connect(self.open_url)
             self.map_dialog.accepted.connect(self.accept_map_selection)
             self.map_dialog.canvas.pin_selected.connect(self.area_research.businesses.selectRow)
-        area = self.selected_scrape_area or self.area_research.area
+        area = self.area_research.area if for_explore else self.selected_scrape_area or self.area_research.area
         if area:
-            self.map_dialog.set_area(area, self.selected_area_label)
+            self.map_dialog.set_area(area, self.area_research.area_name if for_explore else self.selected_area_label)
         self.map_dialog.canvas.rows = self.area_research.map_rows()
         self.map_dialog.open()
 
     def accept_map_selection(self):
         dialog = self.map_dialog
+        if self.map_for_explore:
+            self.explore_page.set_area(dialog.area, dialog.location_name)
+            self.pages_nav.setCurrentWidget(self.explore_page)
+            return
         self.selected_area_label = dialog.location_name
         self.prepare_area_scrape(dialog.area, self.category.text().strip())
 
@@ -477,7 +501,7 @@ class Window(QMainWindow):
         self.radius.setValue(area.radius_km)
         self.use_area.setChecked(True)
         self.area_hint.setText(f'{self.selected_area_label} · {area.radius_km:g} km radius')
-        self.area_research.set_area(area, self.selected_area_label)
+        self.explore_page.set_area(area, self.selected_area_label)
         self.pages_nav.setCurrentWidget(self.start_page)
         self.statusBar().showMessage('Area selected. Enter a category and click Start extraction.')
 
@@ -630,7 +654,7 @@ class Window(QMainWindow):
         else:
             self.explore_page.details_dialog.reject()
             self.explore_page.review_dialog.reject()
-            self.settings_page.google_key.clear()
+            self.settings_page.api_accounts.lock()
             if self.map_dialog is not None:
                 self.map_dialog.reject()
             event.accept()

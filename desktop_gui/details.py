@@ -50,6 +50,8 @@ class RecordDetailsDialog(QDialog):
             value = row.get(field)
             if value is None or value == '':
                 continue
+            display = getattr(self.parent(), 'date_display', None)
+            value = display.field(field, value) if display else value
             text = html.escape(str(value)).replace('|', '<br>').replace('\n', '<br>')
             if field in ('website', 'google_maps_url', 'reviews_url') and QUrl(str(value)).scheme() in ('http', 'https'):
                 color = self.browser.palette().color(QPalette.ColorRole.Link).name()

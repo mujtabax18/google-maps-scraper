@@ -17,7 +17,8 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QScrollArea
 from desktop_gui.app import Window
 
 
@@ -68,7 +69,8 @@ def main():
         window.settings_page.model.setText('Your structured-output model')
         window.settings_page.mcp_config.setPlainText('Example MCP configuration (replace paths for your computer):\n' + json.dumps({
             'mcpServers': {'maps-planner': {'command': 'python', 'args': ['-m', 'desktop_gui.mcp_server'], 'cwd': '/path/to/project'}}}, indent=2))
-        window.explore_page.source.setText('DEMONSTRATION DATA · All businesses and contact details are fictional')
+        window.statusBar().showMessage('FICTIONAL DEMO · All records are invented. No extraction or provider requests.')
+        window.explore_page.area_enabled.setChecked(False)
         window.explore_page.update_data()
         window.explore_page.tables[0].selectRow(0)
         for theme in ('Light', 'Dark'):
@@ -94,6 +96,21 @@ def main():
             app.processEvents()
             if not window.grab().save(str(destination / f'{theme.lower()}-explore-advanced.png')):
                 raise RuntimeError('Could not capture advanced Explore')
+            window.explore_page.category_choices.open_picker()
+            window.explore_page.category_choices.search.setText('Dent')
+            app.processEvents()
+            window.explore_page.category_choices.popup.grab().save(str(destination / f'{theme.lower()}-filter-picker.png'))
+            window.explore_page.category_choices.popup.hide()
+            window.explore_page.category_choices.search.clear()
+            picker = window.explore_page.category_choices
+            for i in range(picker.count()):
+                if picker.item(i).data(Qt.ItemDataRole.UserRole) in ('dentist', 'dental clinic'):
+                    picker.item(i).setCheckState(Qt.CheckState.Checked)
+            window.explore_page.neighborhoods.select('all')
+            app.processEvents()
+            window.grab().save(str(destination / f'{theme.lower()}-filter-tags.png'))
+            picker.clear_filter()
+            window.explore_page.neighborhoods.clear_filter()
             window.explore_page.advanced_toggle.setChecked(False)
             window.explore_page.details_dialog.open_record(window.models[0].rows[0], window.models[0].fields)
             app.processEvents()
@@ -105,13 +122,20 @@ def main():
             output = destination / f'{theme.lower()}-batches.png'
             if not window.grab().save(str(output)):
                 raise RuntimeError('Could not capture batches')
-            for page, name in ((window.planner, 'planner'), (window.settings_page, 'settings'), (window.area_research, 'research')):
+            for page, name in ((window.planner, 'planner'), (window.settings_page, 'settings')):
                 window.pages_nav.setCurrentWidget(page)
                 app.processEvents()
                 output = destination / f'{theme.lower()}-{name}.png'
                 if not window.grab().save(str(output)):
                     raise RuntimeError('Could not capture planner/settings')
-            window.pages_nav.setCurrentWidget(window.area_research)
+            window.pages_nav.setCurrentWidget(window.settings_page)
+            window.settings_page.findChild(QScrollArea).ensureWidgetVisible(window.settings_page.api_accounts)
+            app.processEvents()
+            window.grab().save(str(destination / f'{theme.lower()}-api-settings.png'))
+            window.settings_page.findChild(QScrollArea).verticalScrollBar().setValue(0)
+            window.pages_nav.setCurrentWidget(window.explore_page)
+            window.explore_page.tabs.setCurrentWidget(window.area_research)
+            window.explore_page.area_enabled.setChecked(True)
             window.area_research.views.setCurrentIndex(1)
             window.area_research.compare_name.setText('Example district')
             window.area_research.clear_comparisons()
@@ -119,7 +143,8 @@ def main():
             app.processEvents()
             if not window.grab().save(str(destination / f'{theme.lower()}-statistics.png')):
                 raise RuntimeError('Could not capture statistics')
-            window.area_research.views.setCurrentIndex(0)
+            window.explore_page.tabs.setCurrentIndex(0)
+            window.explore_page.area_enabled.setChecked(False)
             window.pages_nav.setCurrentWidget(window.start_page)
             window.open_map_picker()
             window.map_dialog.search.setText('Example district')

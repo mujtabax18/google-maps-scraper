@@ -116,7 +116,7 @@ class NoRedirect(request.HTTPRedirectHandler):
         return None
 
 
-def openai_response(text, model, api_key='', timeout=45):
+def openai_response(text, model, api_key='', timeout=45, usage_store=None):
     """No tools/web access; transmit only the entered request and plan schema."""
     browser_prompt(text)
     key = api_key.strip() or os.environ.get('OPENAI_API_KEY', '').strip()
@@ -128,6 +128,11 @@ def openai_response(text, model, api_key='', timeout=45):
             'input': text, 'max_output_tokens': 4000,
             'text': {'format': {'type': 'json_schema', 'name': 'maps_search_plan',
                                 'strict': True, 'schema': PLAN_SCHEMA}}}
+    if usage_store is not None:
+        body['max_output_tokens'] = usage_store.limits('openai')[2]
+        # Byte-based allowance includes schema and framing headroom; not a tokenizer.
+        allowance = len(json.dumps(body).encode()) + 4096 + body['max_output_tokens']
+        reservation = usage_store.reserve('openai', allowance)
     req = request.Request('https://api.openai.com/v1/responses',
                           data=json.dumps(body).encode(), method='POST',
                           headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key})
@@ -140,6 +145,8 @@ def openai_response(text, model, api_key='', timeout=45):
         raise ValueError(f'OpenAI returned HTTP {exc.code}. Check the model, account, key or quota; no search was started.') from None
     except (error.URLError, TimeoutError, OSError, ValueError):
         raise ValueError('OpenAI request failed or returned an unreadable response. No search was started.') from None
+    if usage_store is not None:
+        usage_store.complete(reservation, data.get('usage'))
     if data.get('status') != 'completed':
         raise ValueError('OpenAI did not complete the plan. Try again or use browser planning.')
     content = [c for item in data.get('output', []) if item.get('type') == 'message'

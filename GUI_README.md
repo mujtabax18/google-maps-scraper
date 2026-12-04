@@ -82,23 +82,26 @@ Collapsing Advanced retains its current values, including a free search override
 **Settings** still holds optional AI/API/MCP configuration.
 
 Open **Explore** to browse saved results. The app initially
-reads the existing `state.sqlite3`. **Open database** lets you
+reads the existing `state.sqlite3`. **Settings → Database → Open database…** lets you
 choose another scraper database. Browsing uses a read-only connection; only the
 original scraper writes data during extraction. Automatic scraper CSV outputs
 are written beside the selected database as `businesses.csv` and `reviews.csv`.
 
-The **Categories** dropdown lists every individual business category in the database,
-alphabetically, with the number of businesses in each. Select one to filter the
-businesses and their reviews, or choose **All categories** to show every category.
-Businesses with multiple categories appear under each matching category. The list
-updates when you refresh and keeps your selection while that category exists.
-Category filters also apply to filtered exports and combine with the other filters.
+The **Categories** dropdown lists individual categories and business counts, with
+search and a large scrollable list. Select several entries; selected values appear
+as removable **×** tags. **Select all**, **Select none** and **Invert** act on the
+entire list, including entries hidden by search. Select none intentionally returns
+no matches. **All categories** clears the restriction, including for records with
+no category. Removing the final tag also clears the restriction. Counts include a
+business once per comma-separated category, with exact case-insensitive matching.
+Selections remain checked across refresh while their values still exist. These
+filters also apply to associated reviews and filtered exports.
 
 Search matches saved business fields without special syntax. Business search,
 category, rating and advanced filters also restrict associated reviews. Click
 column headings to sort numerically/alphabetically. The table fills most of Explore;
-only commonly useful columns are visible initially. More columns and all export
-formats are available under **Advanced filters**.
+only commonly useful columns are visible initially. More columns are available under **Advanced filters**; export format is beside
+**Export…**.
 
 Click a business or review row to open its details in a separate dialog. Enter on
 a focused row also opens details. Ctrl/Shift-click selects several rows without
@@ -154,26 +157,36 @@ also clear it and use their own locations. No latitude/longitude is shown to use
 ![Map selection dialog with fictional offline preview](docs/screenshots/light-map-dialog.png)
 ![Map selection dialog in Dark theme](docs/screenshots/dark-map-dialog.png)
 
-## Area research: results, statistics and comparisons
+## Area filtering and statistics in Explore
 
-Choose an area from Start, then open **Area research**. The default data source is
-your already-loaded scraper database. Provider controls and keys are in Settings.
+Area research has been merged into **Explore**; there is no separate area page.
+Choose **Explore → Choose area on map**, select a center/radius, and confirm. This
+stays in Explore, enables **Within selected area**, and filters the loaded saved
+businesses, their associated reviews, copies and exports. Other filters combine
+with the circle. No database reload or extraction occurs. Cancel preserves the
+previous selection. Uncheck **Within selected area** to browse beyond the circle;
+**Reset** also disables this restriction. Start's map choice also sets this filter,
+while choosing an Explore circle leaves Start's extraction inputs unchanged.
 
-- **Businesses** lists the records inside the selected circle, ordered by distance.
-  Select a row and use **Open selected listing** to open it in the OS browser.
-  **Refresh all saved data** reads the complete database. **Refresh selected saved
-  business** reads only that business and its reviews. Neither re-scrapes Google.
-- The summary shows matching record count, records per km², mean business rating
-  and rated sample size, total recorded reviews and missing-value counts. Missing
-  or invalid coordinates and records outside the circle are excluded and counted.
-  Stable IDs are deduplicated. Category matching is exact and case-insensitive;
-  comma-separated categories each count a business once.
-- **Statistics / compare areas** shows category counts/shares. Shares can sum to
-  more than 100% because businesses can have several categories. Name an area and
-  use **Keep comparison**, then choose another area from Start. The latest ten
-  observations retain the area label, radius, source, category and provider-fetch
-  time or saved-snapshot label. **Clear comparisons** clears these in-memory rows.
-  Closing the window discards comparisons.
+- Saved business rows use the existing Explore table and details dialogs. Missing
+  or invalid coordinates and records beyond the circle are excluded when enabled.
+  **Refresh selected** reads only the selected business and its reviews; **Refresh
+  all** reads the complete saved dataset. Neither re-scrapes Google.
+- **Area statistics / comparisons** describes the selected circle using the other
+  active Explore filters. Statistics always describe the circle, even when its
+  table restriction is unchecked. The summary shows record count, records per km²,
+  mean rating and sample size, recorded review totals and missing-value counts.
+  Stable IDs are deduplicated; category counts handle comma-separated names once
+  per business. Shares can exceed 100% when a business has several categories.
+- Name a circle and choose **Keep comparison**, then select another circle. The
+  latest ten summaries keep the area, source, radius and filter description;
+  provider observations retain their fetch time. **Clear comparisons** or closing
+  the window discards these in-memory observations. Long descriptions have hover
+  tooltips; numeric columns stay visible.
+- Optional providers remain under Settings. Their observations appear in
+  **Explore → Area statistics / comparisons → Optional provider listings**, separate
+  from saved business/review tables and exports. Changing the provider never
+  substitutes its results into your saved dataset.
 
 Counts describe observed records, not an exhaustive business census. They do not
 measure demand, profitability, footfall or saturation, or tell you which business
@@ -184,13 +197,13 @@ is no periodic or extraction-completion refresh.
 
 ### Optional providers in Settings
 
-Open **Settings → Maps and optional data providers**. **Area research data** selects:
+Open **Settings → Maps and optional data providers**. **Area comparison data** selects:
 
 | Source | How it works |
 | --- | --- |
 | **Saved scraper data** | Default; uses the manually loaded database snapshot. No key or provider request. |
 | **OpenStreetMap (free)** | **Load comparison data for selected area** makes one Overpass query for named shops, offices, crafts, selected commercial amenities and lodging. No key needed. |
-| **Google Places API (paid)** | Enter a session-only key, optionally a supported place type such as `dentist`, then explicitly load the paid comparison data. |
+| **Google Places API (paid)** | Enter a key or unlock your local vault, optionally a supported place type such as `dentist`, then explicitly load the paid comparison data. |
 
 Changing a provider or entering a key makes no request. Start's extraction button
 always runs the existing scraper. The optional provider-loading button appears
@@ -209,7 +222,7 @@ and keys. The app waits for provider/location workers before final shutdown.
 
 Google records remain in tables and are never drawn on the OSM map. Previously
 loaded OSM observations can be shown as business pins when reopening the dialog;
-clicking one selects its business in Area research. Demo pins are fictional. OSM
+clicking one selects its business in the area results. Demo pins are fictional. OSM
 ways/relations use representative centers, not building footprints, and distinct
 OSM feature IDs can represent one real business. Coverage varies by source.
 
@@ -233,35 +246,45 @@ page with one snapshot and filter state. There is no separate Extracted data tab
 The inline details panel is replaced by dialogs, leaving most of the screen for
 the table. **Businesses**, **Associated reviews** and **Activity** remain available.
 
-Start with Search, the counted category dropdown and **Rating ≥**. Choose
-**All categories** to clear category restrictions. All individual comma-separated
-categories are discovered; matching is exact and case-insensitive. Counts include
-each business only once per category. **Reset** clears basic and advanced filters.
+Start with Search, the counted searchable category selector and the **Minimum
+rating** slider. Every rating slider also has an exact numeric input in 0.1 steps.
+Use **All categories** to clear the category restriction. Neighborhoods have the
+same searchable multi-selection dropdown, bulk actions and removable tags.
 
-Open **Advanced filters** only when needed. It reveals a scrollable sidebar:
+Open **Advanced filters** for a scrollable sidebar:
 
-- Check multiple categories and choose **Match any** or **Match all**. The basic
-  dropdown mirrors a single checked category, or shows how many are selected.
-  Choosing a basic category replaces the advanced category selection; choosing
-  All categories clears it.
-- Enter location terms separated by semicolons; matches any substring in the
-  saved address or neighborhood. Check neighborhoods for exact matches.
-- Set maximum business rating, minimum review count, required email/phone/website
-  and operational status. The basic minimum rating combines with these filters.
-- Choose an extraction batch and inclusive UTC discovery dates. Dates refer to
-  business discovery, including when filtering associated reviews. A date without
-  a time means midnight UTC. Missing dates are excluded when date limits are set.
+- Choose **Match any** or **Match all** for the selected categories.
+- Enter location terms separated by semicolons (any address/neighborhood substring)
+  or select neighborhoods (exact names, case-insensitive).
+- Adjust the maximum rating slider, minimum review count, required email/phone/
+  website, operational status and extraction batch.
+- Enable **From** or **Until**, use the calendar to choose a date and edit its time.
+  Bounds are inclusive and use UTC. Unchecked bounds are unrestricted. Dates refer
+  to business discovery; associated reviews inherit their business's filters.
+  Missing dates are excluded when a bound is enabled.
 - Groups combine with AND; all checked contact requirements must match. Missing
-  ratings/review counts are treated as zero. Search refers to business fields;
-  associated reviews belong to businesses matching every active business filter.
-- Invalid dates or reversed rating/date ranges hide results and disable exports
-  until corrected. A visible summary identifies active advanced filters even
-  after the sidebar is collapsed. Collapsing preserves every filter value.
+  ratings/review counts count as zero. Reversed rating/time ranges hide results
+  and disable exports until corrected. Collapsing retains filters and shows an
+  active-filter summary. **Reset** clears all filters, including the circle.
+
+### Database and date/time settings
+
+**Settings → Database** shows the current database and **Open database…**. These
+controls no longer occupy Explore. Switching datasets loads the selected database
+once; later data reloads remain manual. Switching is disabled during extraction.
+
+**Settings → Date and time display** offers date formats with readable examples,
+24-hour or 12-hour time, optional seconds and a live UTC preview. Changes save
+immediately and apply to business/review tables, details, batch and planner history,
+provider-fetch timestamps and date/time selectors. Changing format preserves the
+filter instants and does not reload scraper data. Relative/unparseable review dates
+remain as supplied. Storage, raw exports and copied raw table values retain their
+original timestamps for reuse; the preference changes presentation only.
 
 ### Export and columns
 
 Use **Export… → Export matching rows** or **Export selected rows**. CSV is the
-default; **Advanced filters → Export format** offers CSV, TSV, JSON and HTML.
+default; the **Export type** selector beside **Export…** offers CSV, TSV, JSON and HTML.
 **Copy selected** copies a tab-separated table with headers. Exports and copies
 follow the active table, current filters, sorting and selected export columns.
 Ctrl/Shift selects several rows without opening detail dialogs.
@@ -281,6 +304,8 @@ still depends on Google/business websites; coverage is not exhaustive.
 
 ![Explore with basic controls, fictional records](docs/screenshots/light-theme.png)
 ![Optional advanced filters, fictional records](docs/screenshots/dark-explore-advanced.png)
+![Searchable category dropdown](docs/screenshots/light-filter-picker.png)
+![Selected categories and neighborhoods as removable tags](docs/screenshots/dark-filter-tags.png)
 ![Business details dialog, fictional record](docs/screenshots/light-details.png)
 
 ## Troubleshooting
@@ -321,13 +346,14 @@ Explore**, then manually **Refresh all** if needed. Category filters and filtere
 exports respect that batch; associated reviews follow its businesses. Results
 retain the scraper's first discovery timestamp, even when encountered again.
 
-Batch search and UTC start-date/time filters are on the history page. Explore has
-separate **Added from / until** UTC filters for first-discovery timestamps (review
-rows use their own stored added timestamp). Enter ISO dates/times; bounds are
-inclusive, a date alone means midnight, and blank means unrestricted. Unknown
-record dates are excluded when a date bound is set. Choose **Show all batches in
-Explore** to clear the batch restriction. Rate a batch Good / Needs work and save
-notes to assess your results later.
+Batch search and UTC start-date/time selectors are on the history page. Explore has
+separate **Discovered from / until** selectors for business first-discovery times;
+associated reviews follow those business bounds. Enable a bound, choose its date
+from the calendar and edit its time. Bounds are inclusive; unchecked means
+unrestricted. **Settings → Date and time display** controls presentation across
+both pages. Unknown record dates are excluded when a bound is active. Choose
+**Show all batches in Explore** to clear the batch restriction. Rate a batch
+Good / Needs work and save notes to assess your results later.
 
 History is private local state in `<database>.explorer.sqlite3` beside each scraper
 database. It records GUI runs from this version onward; it cannot reconstruct
@@ -385,8 +411,8 @@ text. Free-query plans require Wider coverage to be off. Extraction options rema
 under your control in **Start → Advanced**. Revisit completed searches still governs whether
 upstream search jobs are skipped. A completed batch can therefore find zero listings.
 
-For **OpenAI API** planning, enter your structured-output-capable model and a
-session-only API key in **Settings**, or set `OPENAI_API_KEY` outside the app.
+For **OpenAI API** planning, enter your structured-output-capable model and an
+API key in **Settings**, or set `OPENAI_API_KEY` outside the app.
 Choose **Generate with OpenAI API (paid)** to send the entered planning request and
 JSON schema to OpenAI's Responses API. No saved business data is included and the
 request sets `store: false`. Your provider's data policies still apply. The key
@@ -463,3 +489,51 @@ QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v
 The MCP test starts the real stdio server, initializes a client session, checks
 its tool inventory, rejects an invalid plan and saves a fictional plan to a
 shared temporary inbox. It does not connect a particular third-party AI host.
+
+
+## Local API vault and limits
+
+In **Settings → Local API vault, usage and limits**, enter a password of at least
+12 characters and choose **Create / unlock vault**. Select `openai` or
+`google_places`, enter a key in the vault or the provider's key field, and choose
+**Save encrypted key**. Keys are saved only by this explicit action. On later
+launches, unlock with the same password to load them. Use a strong, unique password;
+there is no password recovery. The vault uses Scrypt-derived Fernet authenticated
+encryption. The password and derived encryption key are not saved to disk.
+
+Choose **Delete saved key for provider** to remove it from the vault and its active
+field, or **Lock vault and clear key fields** to clear unlocked credentials.
+Clearing a session field alone does not delete its saved key. Locking does not
+cancel an in-flight request or disable `OPENAI_API_KEY`; remove that environment
+variable separately if needed. Keys necessarily exist in process memory while in
+use. Backups can retain older encrypted keys.
+
+You may enter another provider name and save/delete its key through the same vault.
+Only OpenAI and Google Places currently have request integrations: storing another
+key does not add API support or track calls made outside this app.
+
+Choose a provider, set limits, and click **Save limits for provider**. Defaults are
+100 attempts/month and 100,000 tokens/month, with at most 4,000 output tokens per
+OpenAI call. Zero requests blocks calls; zero tokens blocks OpenAI. Google Places
+uses request counts, not tokens. Limits and statistics persist independently of
+the vault; environment/session keys follow the same app limits. No call occurs
+when you save keys or change limits.
+
+**Read saved usage / limits** shows the UTC calendar month's request attempts,
+reported input/output tokens, and tokens reserved or unknown. Attempts include
+failed calls. OpenAI reserves a byte-based input allowance plus framing headroom
+and the configured output cap before sending, then replaces that allowance with
+reported usage, including incomplete responses. Missing usage, timeouts and crashes
+retain the allowance. A request is blocked if its allowance would exceed the local
+budget. This is a conservative estimate, not a model-specific tokenizer or a
+guaranteed billing cap; actual tokens can exceed the estimate. Use provider-side
+billing controls too. Provider charges and calls from other apps are not measured.
+There is no currency conversion or automatic retry. New UTC months start fresh
+without deleting old usage. Limits do not cover the original scraper or free maps.
+
+The encrypted `api-keys.vault` and private `api-usage.sqlite3` live in Qt's OS
+application-local-data directory, outside the repository. Usage contains provider
+names, month and counts, without keys, prompts or response bodies. Do not publish
+these private files. To update an existing installation, reinstall
+`requirements-gui.txt` for the GUI-only cryptography dependency. CLI dependencies
+and the original scraper are unchanged.

@@ -63,7 +63,7 @@ def google_businesses(area, key, place_type='', opener=None):
     lat, lng = coordinates(area.latitude, area.longitude)
     radius = validate_radius(area.radius_km) * 1000
     if not key.strip() or any(c in key for c in '\r\n'):
-        raise ValueError('Enter a valid session-only Google Places API key.')
+        raise ValueError('Enter a valid Google Places API key.')
     if place_type and (not place_type.isascii() or not place_type.replace('_', '').isalpha()):
         raise ValueError('Use a Google place type such as restaurant or dentist, or leave it blank.')
     body = {'maxResultCount': 20, 'rankPreference': 'DISTANCE',
