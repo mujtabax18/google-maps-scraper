@@ -13,6 +13,9 @@ optional; CLI-only users must not need Qt.
 
 ## Current accepted behavior
 
+- No GitHub Actions workflows. Run verification locally. Do not add workflows or
+  re-enable hosted automation unless the user explicitly requests it.
+
 - No embedded browser. Open Maps/website links with the OS default browser.
 - No periodic data refresh and no automatic reload when extraction finishes.
   Initial app/database loading is allowed; later reloads use Refresh selected or Refresh all.

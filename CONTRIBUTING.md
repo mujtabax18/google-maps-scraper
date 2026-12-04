@@ -15,6 +15,9 @@ python gui.py
 
 The original command-line application does not require the GUI dependencies.
 
+Tests are run locally. This fork does not use GitHub Actions; do not add hosted
+automation without the repository owner's explicit request.
+
 ## Before opening a pull request
 
 1. Keep changes focused. Explain the concrete behavior before and after the change.

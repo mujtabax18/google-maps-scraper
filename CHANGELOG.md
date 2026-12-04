@@ -1,5 +1,14 @@
 # Changelog
 
+## Local verification only — 2026-12-04
+
+- Removed the GitHub Actions workflow and README CI badge at the owner's request.
+- Disabled GitHub Actions at the repository level; no active runs remained.
+- Kept the offline tests and documented how to run them locally.
+- Updated agent/contributor instructions to prevent hosted automation from being
+  reintroduced without an explicit user request.
+- GUI behavior, the original scraper, licensing, screenshots, and user data are unchanged.
+
 ## Desktop GUI release — 2026-12-04
 
 Built on upstream commit `53db41b` from

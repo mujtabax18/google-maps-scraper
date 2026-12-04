@@ -148,3 +148,27 @@ https://github.com/mujtabax18/google-maps-scraper/actions/runs/47296661776
 Updated README.md with a CI badge and this verified result. This final documentation
 update introduces no runtime changes. The original source and MIT license remain
 unchanged, and the only screenshots published are the reviewed fictional-data images.
+
+
+## 2026-12-04 — Remove GitHub Actions; retain local verification
+
+**User instruction:** Remove GitHub Actions and keep verification local, with no
+hosted automation usage for this repository.
+
+**AI identity:** OpenAI Codex, identified in this session as GPT-6-based; the exact
+deployed model identifier remains unavailable. The owner directed this change.
+
+- Disabled Actions for `mujtabax18/google-maps-scraper` through the repository's
+  Actions permissions API and verified `enabled: false` before pushing the removal.
+- Checked the repository's recent runs; none were active or queued at that point.
+- Deleted `.github/workflows/gui-tests.yml` and removed the README's status badge.
+- Updated README.md and CONTRIBUTING.md to describe local-only verification.
+- Updated AGENTS.md to prohibit adding/re-enabling hosted workflows without an
+  explicit user request, and recorded the change in CHANGELOG.md.
+- Preserved earlier verification entries as historical records. They do not mean
+  the repository currently has an active CI workflow.
+- Validation: checked the patch for whitespace errors and verified no workflow
+  definitions remain. No runtime code changed, so the previously passing local
+  14-test suite was not rerun for this configuration/documentation-only change.
+- Personal data, runtime databases, credentials, the original scraper implementation,
+  screenshots, and the original MIT license were not changed or added to the commit.
