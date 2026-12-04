@@ -36,6 +36,7 @@ output/
 *.sqlite-*
 *.sqlite3-*
 *.csv
+*.tsv
 *.json
 *.jsonl
 *.xlsx

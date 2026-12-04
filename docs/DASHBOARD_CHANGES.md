@@ -1,7 +1,9 @@
 # Dashboard changes and local verification
 
 The owner requested these additions in three small local commits, preserving the
-existing GUI, keeping AI optional and avoiding pushes. OpenAI Codex generated the
+existing GUI, keeping AI optional and initially avoiding pushes. The owner later
+authorized committing and pushing the completed updates, including the extracted-data
+workspace described below. OpenAI Codex generated the
 implementation under the owner's direction. This session identifies Codex as
 GPT-6-based; the exact deployed model identifier is unavailable.
 
@@ -15,7 +17,8 @@ GPT-6-based; the exact deployed model identifier is unavailable.
 
 Each part also includes matching tests, changelog/development-log updates, and
 fictional screenshot updates where appearance changed. Only local commits were
-requested. There are no new workflows or hosted services.
+requested during implementation; publication was authorized separately afterward.
+There are no new workflows or hosted services.
 
 ## How the changes work
 
@@ -66,8 +69,9 @@ python -m pip install -r requirements-mcp.txt
 QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v
 ```
 
-Recorded on Linux/Python 3.14: **24 passed, one optional skip** without MCP;
-**25 passed** with MCP 1.30.0. Tests use temporary fictional databases, mocked
+Latest extracted-data checks on Linux: **28 passed, one optional skip** without
+MCP (29 tests total). Historical part-3 checks on Linux/Python 3.14 had **24 passed,
+one optional skip** without MCP and **25 passed** with MCP 1.30.0. Tests use temporary fictional databases, mocked
 browser dispatch and stubbed API responses. The MCP test launches the real local
 server and SDK client, checks tool discovery and invalid-plan errors, and verifies
 the saved inbox state. No OpenAI account, Google scraping or browser launch was
@@ -80,7 +84,7 @@ Appearance checks:
 QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py
 ```
 
-This script creates a temporary fictional dataset and captures all four pages in
+This script creates a temporary fictional dataset and captures all five pages in
 Light and Dark. Settings captures replace local executable/project paths with
 examples. Do not change the script to open a user's database. Inspect the images
 before publishing them. System appearance continues to choose the OS light/dark
@@ -123,3 +127,28 @@ preview and collapses prompt/history controls. It does not run searches merely
 because text was pasted, imported or generated: **Start searches** is still the
 explicit execution action. To undo only this follow-up, find its hash in
 `git log --oneline` and use `git revert <follow-up-hash>`; private history stays local.
+
+
+## Extracted-data workspace follow-up
+
+The owner requested a separate full data-viewing/filtering/export page while
+keeping the existing interface. **Extracted data** uses the manually loaded snapshot
+with independent table proxies, combined business filters and associated-review
+membership. It supports multiple categories (any/all), locations and neighborhoods,
+plus rating ranges, review counts, contacts, status, batch and UTC dates. Locations
+match saved address/neighborhood text; they do not represent geographic boundaries.
+Exports use the visible columns and current sort/selection in CSV, TSV, JSON or HTML.
+See the [user guide](../GUI_README.md#extracted-data-workspace) for filter semantics.
+
+Main files: `desktop_gui/extracted_data.py`, `app.py`, `data.py`, `themes.py`,
+`tests/test_desktop_gui.py`, the screenshot script and documentation. New tests
+exercise filter intersections, matching reviews, invalid ranges, sorting, columns,
+scoped refresh, batch membership, export formats and database overwrite protection.
+Light/Dark screenshots use fictional data. Existing refresh and extraction behavior
+remains unchanged; the original scraper and CLI files are preserved.
+
+To undo only this workspace, find the commit titled “Add extracted-data workspace
+with combined filters and exports” in `git log` and use `git revert <commit-hash>`.
+For a complete dashboard rollback, revert this workspace and the paste-and-start
+follow-up before reverting the three earlier parts. Keep private database/history
+backups and run the offline suite after any rollback.

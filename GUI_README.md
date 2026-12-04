@@ -70,6 +70,43 @@ in your OS default browser. On Linux, the app uses `gio open` to honor the curre
 HTTP/HTTPS MIME associations (with `xdg-open` as a fallback when GIO is unavailable).
 Website and Maps links in the details use the same launcher. No browser is hardcoded.
 
+## Extracted data workspace
+
+Open **Extracted data** for a separate browsing and export page. Explore, extraction,
+batches and planning remain available. Both browsing pages use the same saved
+snapshot; their filters and column choices are independent. **Refresh all** reads
+all saved businesses and reviews. **Refresh selected** reads only the business
+selected on this page and its reviews. Extraction completion does not reload data.
+
+- Check multiple **Categories**. Choose **Match any** (OR) or **Match all** (AND).
+  Names match exactly, ignoring case; counts include each business once per category.
+  **All categories** clears category restrictions.
+- Enter multiple **Locations**, separated by semicolons, for example
+  `Example City; Another City`. Any term can match within the saved address or
+  neighborhood, ignoring case. These are text matches, not geographic boundaries:
+  the source database has no dedicated city/country columns.
+- Check multiple **Neighborhoods** to match any selected neighborhood exactly.
+- Combine search, minimum/maximum business rating, minimum review count, required
+  email/phone/website, status, extraction batch, and UTC discovery bounds. Different
+  filter groups combine with AND. Multiple checked contact requirements all apply.
+  Missing ratings/review counts are treated as zero. Date bounds are inclusive;
+  a date without a time means midnight UTC, including the Until field.
+- **Associated reviews** shows reviews belonging to businesses matching every
+  business filter. Rating, dates and search on this page refer to businesses.
+- Click column headers to sort. Ctrl/Shift selects multiple rows. Business details
+  preserve unchanged text, scrolling and active text selections during refresh.
+- **Choose visible / exported columns** controls table visibility and exports,
+  separately for businesses and reviews. **Export filtered** exports all matching
+  rows; **Export selected** exports the highlighted rows, in displayed order.
+- Choose **CSV**, **TSV**, **JSON**, or **HTML**. CSV/TSV work with spreadsheets,
+  JSON retains native values, and HTML produces an escaped, standalone table.
+  CSV/TSV neutralize potential spreadsheet formulas. All formats use UTF-8.
+- **Reset filters** restores all businesses. Invalid dates or reversed ranges
+  hide results and disable exporting until corrected.
+
+![Extracted data in Light theme, fictional records](docs/screenshots/light-data.png)
+![Extracted data in Dark theme, fictional records](docs/screenshots/dark-data.png)
+
 ## Export
 
 - **Export filtered** exports every matching row, in the current sort order.

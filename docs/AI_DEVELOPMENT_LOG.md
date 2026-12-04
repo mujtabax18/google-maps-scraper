@@ -330,3 +330,77 @@ model identifier unavailable. No independent review or manual authorship claimed
   scripts/capture_screenshots.py, planner PNGs, README.md, GUI_README.md,
   docs/DASHBOARD_CHANGES.md, CHANGELOG.md and this log. One follow-up local commit;
   no push, hosted automation, core scraper changes or private runtime files.
+
+## 2026-12-04 — Separate extracted-data workspace (local only)
+
+**Human direction:** Keep the existing interface and add a separate full page for
+viewing extracted data, combining multiple categories/locations and other filters,
+and exporting different formats.
+**AI identity:** OpenAI Codex, identified by this session's instructions as based
+on GPT-6; exact deployed model identifier unavailable. The user supplied direction;
+implementation and checks were AI-assisted, without independent review claims.
+
+- Added Extracted data as a separate page, sharing the explicitly loaded business
+  and review models while keeping its own filters, selection, sorting and columns.
+  Existing pages and the original scraper/CLI remain intact. No periodic or
+  completion-time reload, live scraping or embedded browser was added.
+- Added exact case-insensitive counted categories with any/all selection, multiple
+  address/neighborhood location substrings, exact neighborhood selection, rating
+  range, minimum review count, simultaneous contact requirements, status, batch
+  and inclusive UTC discovery bounds. Reviews inherit all matching business IDs.
+  Location terms are text matches because upstream has no city/country columns.
+- Added selected/filtered CSV, TSV, JSON and escaped standalone HTML exports, with
+  independent visible/exported columns for businesses/reviews. Spreadsheet formats
+  neutralize formulas. Export guards protect source/history databases and active
+  scraper outputs, including resolved symlink destinations. Invalid ranges hide
+  results and disable exporting. Details defer changes under active text selection.
+- Offline regressions cover combined filters, category counting/any/all, associated
+  reviews, independence from Explore, invalid/reset filters, sorting/column export,
+  scoped refresh, batch membership, all four export dialogs, HTML escaping, TSV
+  multiline/formula handling, and a source-database symlink overwrite attempt.
+  An initial run exposed incorrect Counter mapping input in category discovery;
+  changed it to count category keys and reran the suite successfully.
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`: 29 tests
+  ran, 28 passed and the optional MCP SDK protocol test was explicitly skipped.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: regenerated
+  ten screenshots using a temporary fictional database; inspected the new page
+  in Light and Dark. Adjusted sidebar wrapping and themed facet checkboxes after
+  inspection. Existing screenshot navigation now includes the additional tab.
+- `python -m compileall -q desktop_gui tests scripts/capture_screenshots.py` and
+  `git diff --check` passed. Local checks only: no live Google, browser launching,
+  paid API, MCP host, Windows or macOS verification. No hosted workflows, commits
+  or push performed. No user database was opened for tests or screenshots.
+- Affected: desktop_gui/{extracted_data,app,data,themes}.py,
+  tests/test_desktop_gui.py, scripts/capture_screenshots.py, screenshot PNGs,
+  README.md, GUI_README.md, CHANGELOG.md and this log.
+
+
+## 2026-12-04 — Extracted-data publication preparation
+
+**Human direction:** Owner explicitly requested a Git commit and push, with
+documentation and related records updated accordingly. This supersedes the earlier
+local-only publication boundary for these completed GUI changes.
+**AI identity:** OpenAI Codex, session identified as GPT-6-based; exact deployed
+model identifier unavailable. Human direction remains separate from generated work.
+
+- Updated the README quick start and feature list, detailed GUI guide, changelog
+  and dashboard implementation/rollback guide for the new extracted-data page.
+  Distinguished current offline counts from historical MCP-enabled checks and
+  documented all five page captures. Added TSV export ignore rules.
+- Publication includes the extracted-data implementation, regressions and ten
+  fictional-data screenshots. It excludes runtime records, databases, exports,
+  credentials and local agent settings. Git uses the configured GitHub no-reply
+  email. The upstream scraper, CLI entry points and complete MIT license remain
+  unchanged. No GitHub Actions workflows are added or enabled.
+- Final `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`:
+  29 tests ran in 43.306 seconds; 28 passed, one optional MCP SDK test skipped.
+  Compilation and `git diff --cached --check` passed. Local documentation links
+  resolve; all ten screenshot PNGs lack text/EXIF metadata chunks.
+- Reviewed all 22 explicitly staged paths and their added text for runtime-data
+  extensions, local configuration directories, identifying home paths, common
+  credential patterns and non-example email addresses; no matches found.
+  The original scraper, CLI, license and workflow paths have no staged changes.
+- Fetched the configured fork and confirmed its main branch matched the local
+  parent commit before creating this feature commit. Publication target:
+  `origin/main` at `mujtabax18/google-maps-scraper`; use a normal fast-forward
+  push. The session reports the resulting commit and remote verification.

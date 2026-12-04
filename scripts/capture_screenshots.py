@@ -103,6 +103,9 @@ def main():
         window.settings_page.model.setText('Your structured-output model')
         window.settings_page.mcp_config.setPlainText('Example MCP configuration (replace paths for your computer):\n' + json.dumps({
             'mcpServers': {'maps-planner': {'command': 'python', 'args': ['-m', 'desktop_gui.mcp_server'], 'cwd': '/path/to/project'}}}, indent=2))
+        window.extracted_data.source.setText('DEMONSTRATION DATA · All businesses and contact details are fictional')
+        window.extracted_data.update_data()
+        window.extracted_data.tables[0].selectRow(0)
         for theme in ('Light', 'Dark'):
             window.theme_choice.blockSignals(True)
             window.theme_choice.setCurrentText(theme)
@@ -118,7 +121,7 @@ def main():
             output = destination / f'{theme.lower()}-batches.png'
             if not window.grab().save(str(output)):
                 raise RuntimeError('Could not capture batches')
-            for index, name in ((2, 'planner'), (3, 'settings')):
+            for index, name in ((2, 'planner'), (3, 'settings'), (4, 'data')):
                 window.pages_nav.setCurrentIndex(index)
                 app.processEvents()
                 output = destination / f'{theme.lower()}-{name}.png'

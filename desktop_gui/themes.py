@@ -81,14 +81,14 @@ def stylesheet_for(name):
         QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover, QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover { background: %(hover)s; }
         QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { image: url("%(up_icon)s"); width: 10px; height: 10px; }
         QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { image: url("%(down_icon)s"); width: 10px; height: 10px; }
-        QCheckBox::indicator { width: 15px; height: 15px; border: 1px solid %(border)s; border-radius: 3px; background: %(surface)s; }
-        QCheckBox::indicator:hover { border-color: %(accent)s; }
-        QCheckBox::indicator:checked { background: %(accent)s; border-color: %(accent)s; image: url("%(check_icon)s"); }
-        QCheckBox::indicator:disabled { background: %(disabled_bg)s; border-color: %(border)s; }
-        QCheckBox::indicator:checked:disabled { background: %(disabled_text)s; }
+        QCheckBox::indicator, QListWidget::indicator { width: 15px; height: 15px; border: 1px solid %(border)s; border-radius: 3px; background: %(surface)s; }
+        QCheckBox::indicator:hover, QListWidget::indicator:hover { border-color: %(accent)s; }
+        QCheckBox::indicator:checked, QListWidget::indicator:checked { background: %(accent)s; border-color: %(accent)s; image: url("%(check_icon)s"); }
+        QCheckBox::indicator:disabled, QListWidget::indicator:disabled { background: %(disabled_bg)s; border-color: %(border)s; }
+        QCheckBox::indicator:checked:disabled, QListWidget::indicator:checked:disabled { background: %(disabled_text)s; }
         QCheckBox { spacing: 7px; padding: 3px 0; }
         QCheckBox:disabled, QLabel:disabled, QGroupBox:disabled { color: %(disabled_text)s; }
-        QTableView, QTextBrowser, QPlainTextEdit { background: %(surface)s; color: %(text)s; alternate-background-color: %(alternate)s; border: 1px solid %(border)s; gridline-color: %(border)s; selection-background-color: %(selection)s; selection-color: %(selected_text)s; }
+        QTableView, QTextBrowser, QPlainTextEdit, QListWidget { background: %(surface)s; color: %(text)s; alternate-background-color: %(alternate)s; border: 1px solid %(border)s; gridline-color: %(border)s; selection-background-color: %(selection)s; selection-color: %(selected_text)s; }
         QTableView::item { padding: 4px; }
         QTableView::item:selected { background: %(selection)s; color: %(selected_text)s; }
         QHeaderView, QHeaderView::section, QTableCornerButton::section { background: %(header)s; color: %(text)s; }

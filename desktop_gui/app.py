@@ -368,6 +368,9 @@ class Window(QMainWindow):
         self.statusBar().showMessage('Ready · saved data stays available between sessions')
         self.theme_choice.currentTextChanged.connect(self.change_theme)
         QApplication.styleHints().colorSchemeChanged.connect(self.system_theme_changed)
+        from .extracted_data import ExtractedDataPage
+        self.extracted_data = ExtractedDataPage(self)
+        self.pages_nav.addTab(self.extracted_data, "Extracted data")
         self.apply_theme()
         self.refresh()
 
@@ -451,6 +454,7 @@ class Window(QMainWindow):
                 self.info.clear()
         self.update_categories(businesses)
         self.apply_filters()
+        self.extracted_data.update_data()
 
     def update_categories(self, businesses):
         counts = Counter()
@@ -532,6 +536,8 @@ class Window(QMainWindow):
             self._details_key = None
             self._details_html = None
             self.info.clear()
+            self.extracted_data.set_details(None)
+            self.extracted_data.reset()
             self.refresh()
 
     def show_details(self, *_):

@@ -1,5 +1,16 @@
 # Changelog
 
+## Extracted data workspace — 2026-12-04
+
+- Added a separate Extracted data page while preserving the existing pages.
+- Combined multiple categories (any/all), address location terms, neighborhoods,
+  rating range, review counts, contact requirements, status, batch and UTC dates.
+- Associated reviews inherit all business filters. Added independent sorting,
+  visible/exported column choices, selected/filtered export and clipboard copy.
+- Added TSV and escaped standalone HTML alongside CSV and JSON exports.
+- Kept explicit refresh controls, read-only browsing and external Maps opening.
+- Added offline regressions, fictional-data screenshots and workspace documentation.
+
 ## Local verification only — 2026-12-04
 
 - Removed the GitHub Actions workflow and README CI badge at the owner's request.

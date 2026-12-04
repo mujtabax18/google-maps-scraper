@@ -1,6 +1,7 @@
 """Read-only browsing and lossless exports independent of the scraper."""
 from __future__ import annotations
 
+import html
 import csv
 import json
 import sqlite3
@@ -56,13 +57,21 @@ def read_data(path: Path, cid: str | None = None) -> tuple[list[dict], list[dict
 
 
 def export_rows(path: Path, rows: list[dict], fields: tuple[str, ...]) -> None:
-    """JSON preserves native types. CSV is UTF-8 with a BOM for Excel."""
+    """JSON keeps native types; CSV/TSV are spreadsheet-safe; HTML is escaped."""
     if path.suffix.lower() == '.json':
         with path.open('w', encoding='utf-8') as stream:
             json.dump(rows, stream, ensure_ascii=False, indent=2)
+    elif path.suffix.lower() == '.html':
+        with path.open('w', encoding='utf-8') as stream:
+            stream.write('<!doctype html><html><head><meta charset="utf-8"><title>Extracted data</title></head><body><table border="1"><thead><tr>')
+            stream.write(''.join('<th>' + html.escape(field) + '</th>' for field in fields))
+            stream.write('</tr></thead><tbody>')
+            for row in rows:
+                stream.write('<tr>' + ''.join('<td>' + html.escape(str(row.get(field) if row.get(field) is not None else '')) + '</td>' for field in fields) + '</tr>')
+            stream.write('</tbody></table></body></html>')
     else:
         with path.open('w', encoding='utf-8-sig', newline='') as stream:
-            writer = csv.DictWriter(stream, fieldnames=fields, extrasaction='ignore')
+            writer = csv.DictWriter(stream, fieldnames=fields, extrasaction='ignore', delimiter='\t' if path.suffix.lower() == '.tsv' else ',')
             writer.writeheader()
             for row in rows:
                 # Prevent scraped text becoming executable spreadsheet formulas.

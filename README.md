@@ -73,6 +73,11 @@ coverage but does not guarantee every listing.
 
 ### 3. Filter, inspect, and export
 
+Open **Extracted data** for the full filtering workspace. Check multiple categories,
+enter locations separated by semicolons, combine the other filters, then select
+columns and export as CSV, TSV, JSON or HTML. Business filters also restrict the
+associated reviews. The existing **Explore** controls below remain available.
+
 | Action | How to use it |
 | --- | --- |
 | Browse categories | Choose a database category from **Categories**. Each entry shows its business count. |
@@ -102,7 +107,8 @@ See the [complete GUI guide](GUI_README.md) for details and troubleshooting.
 - Optional AI search planning: browser copy/paste, OpenAI API, or a local MCP host.
   AI produces JSON search plans; the original scraper collects results.
 - Database-wide category discovery, exact category filtering, search, and numeric sorting.
-- CSV/JSON exports and clipboard copying.
+- A dedicated extracted-data workspace with multiple categories, locations and
+  neighborhoods, combined filters, selectable columns, and CSV/TSV/JSON/HTML exports.
 - Manual refresh controls and stable details scrolling/text selection.
 - External links that follow the OS browser association. There is no embedded browser.
 - Offline tests, reproducible screenshots, and contributor instructions.
@@ -118,6 +124,7 @@ with a temporary demonstration database.
 
 | Page | Purpose |
 | --- | --- |
+| **Extracted data** | Separate business/review workspace with multiple categories, locations, neighborhoods, combined filters, column selection and CSV/TSV/JSON/HTML exports. |
 | **Explore** | Existing search controls, manually refreshed businesses/reviews, details and exports. Added UTC discovery-date filters. |
 | **Extraction / batches** | Current search, job progress, new/existing listings, stop control, dated history and your result assessments. |
 | **AI planner** | Translate a request into JSON, review its searches, run them sequentially, and save responses and ratings locally. |
