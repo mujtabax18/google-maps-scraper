@@ -103,8 +103,9 @@ column headings to sort numerically/alphabetically. The table fills most of Expl
 only commonly useful columns are visible initially. More columns are available under **Advanced filters**; export format is beside
 **Export…**.
 
-Click a business or review row to open its details in a separate dialog. Enter on
-a focused row also opens details. Ctrl/Shift-click selects several rows without
+Double-click a business row to open its details in a separate dialog; a single
+click only selects it. Review rows open with a click. Enter on a focused row also
+opens details. Ctrl/Shift-click selects several rows without
 opening dialogs, for copying/exporting. Business dialogs provide **Open Google
 Maps** and **Refresh saved details**; review dialogs refresh that review's business
 and associated reviews from SQLite. No row click launches an external browser.
@@ -168,23 +169,21 @@ previous selection. Uncheck **Within selected area** to browse beyond the circle
 **Reset** also disables this restriction. Start's map choice also sets this filter,
 while choosing an Explore circle leaves Start's extraction inputs unchanged.
 
-- Saved business rows use the existing Explore table and details dialogs. Missing
+- Saved business rows use the existing Explore table and double-click details dialogs. Missing
   or invalid coordinates and records beyond the circle are excluded when enabled.
   **Refresh selected** reads only the selected business and its reviews; **Refresh
-  all** reads the complete saved dataset. Neither re-scrapes Google.
-- **Area statistics / comparisons** describes the selected circle using the other
-  active Explore filters. Statistics always describe the circle, even when its
-  table restriction is unchecked. The summary shows record count, records per km²,
-  mean rating and sample size, recorded review totals and missing-value counts.
-  Stable IDs are deduplicated; category counts handle comma-separated names once
-  per business. Shares can exceed 100% when a business has several categories.
-- Name a circle and choose **Keep comparison**, then select another circle. The
-  latest ten summaries keep the area, source, radius and filter description;
-  provider observations retain their fetch time. **Clear comparisons** or closing
-  the window discards these in-memory observations. Long descriptions have hover
-  tooltips; numeric columns stay visible.
+  all** reads the complete saved dataset. Both actions are icon-only buttons at
+  the top of Explore, with descriptive hover tooltips and accessible names.
+  Neither re-scrapes Google.
+- **Statistics** shows one compact line: business count, average rating, recorded
+  review total and density when a map filter is enabled. The category table fills
+  the remaining space. Hover over the summary for rated sample size, missing values
+  and map exclusions; hover over the category table for the multi-category note.
+  Statistics always follow the filtered business table, including ungeocoded and
+  outside-circle records when the map restriction is disabled. There are no
+  comparison controls or saved comparison rows.
 - Optional providers remain under Settings. Their observations appear in
-  **Explore → Area statistics / comparisons → Optional provider listings**, separate
+  **Explore → Statistics → Optional provider listings**, separate
   from saved business/review tables and exports. Changing the provider never
   substitutes its results into your saved dataset.
 
@@ -197,13 +196,13 @@ is no periodic or extraction-completion refresh.
 
 ### Optional providers in Settings
 
-Open **Settings → Maps and optional data providers**. **Area comparison data** selects:
+Open **Settings → Maps and optional data providers**. **Area provider data** selects:
 
 | Source | How it works |
 | --- | --- |
 | **Saved scraper data** | Default; uses the manually loaded database snapshot. No key or provider request. |
-| **OpenStreetMap (free)** | **Load comparison data for selected area** makes one Overpass query for named shops, offices, crafts, selected commercial amenities and lodging. No key needed. |
-| **Google Places API (paid)** | Enter a key or unlock your local vault, optionally a supported place type such as `dentist`, then explicitly load the paid comparison data. |
+| **OpenStreetMap (free)** | **Load provider data for selected area** makes one Overpass query for named shops, offices, crafts, selected commercial amenities and lodging. No key needed. |
+| **Google Places API (paid)** | Enter a key or unlock your local vault, optionally a supported place type such as `dentist`, then explicitly load the paid provider data. |
 
 Changing a provider or entering a key makes no request. Start's extraction button
 always runs the existing scraper. The optional provider-loading button appears
@@ -246,8 +245,9 @@ page with one snapshot and filter state. There is no separate Extracted data tab
 The inline details panel is replaced by dialogs, leaving most of the screen for
 the table. **Businesses**, **Associated reviews** and **Activity** remain available.
 
-Start with Search, the counted searchable category selector and the **Minimum
-rating** slider. Every rating slider also has an exact numeric input in 0.1 steps.
+Start with Search and the counted searchable category selector. Rating controls
+are available only in **Advanced filters**. Both rating sliders have exact numeric
+inputs in 0.1 steps.
 Use **All categories** to clear the category restriction. Neighborhoods have the
 same searchable multi-selection dropdown, bulk actions and removable tags.
 
@@ -256,7 +256,7 @@ Open **Advanced filters** for a scrollable sidebar:
 - Choose **Match any** or **Match all** for the selected categories.
 - Enter location terms separated by semicolons (any address/neighborhood substring)
   or select neighborhoods (exact names, case-insensitive).
-- Adjust the maximum rating slider, minimum review count, required email/phone/
+- Adjust the minimum and maximum rating sliders, minimum review count, required email/phone/
   website, operational status and extraction batch.
 - Enable **From** or **Until**, use the calendar to choose a date and edit its time.
   Bounds are inclusive and use UTC. Unchecked bounds are unrestricted. Dates refer

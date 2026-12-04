@@ -4,12 +4,13 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from PySide6.QtCore import QSortFilterProxyModel, Qt, QUrl
+from PySide6.QtCore import QSortFilterProxyModel, Qt, QUrl, QSize
+from PySide6.QtGui import QIcon, QPixmap, QPalette, QShortcut, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox,
     QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea,
-    QSpinBox, QSplitter, QTabWidget, QTableView, QVBoxLayout, QWidget, QMenu, QHeaderView,
+    QSpinBox, QSplitter, QTabWidget, QTableView, QVBoxLayout, QWidget, QMenu, QHeaderView, QToolButton,
 )
 
 from .data import BUSINESS_FIELDS, REVIEW_FIELDS, export_rows, maps_url
@@ -18,7 +19,7 @@ from .details import RecordDetailsDialog
 from .filter_widgets import FacetPicker, RatingSlider
 from .date_display import DateTimeFilter
 from .area_analysis import analyze
-from .area_workspace import AreaWorkspace, SAVED
+from .area_workspace import AreaWorkspace
 
 
 def categories(row):
@@ -79,10 +80,10 @@ class ExplorePage(QWidget):
         layout.setContentsMargins(8, 8, 8, 8)
         toolbar = QHBoxLayout()
         toolbar.addWidget(QLabel(('FICTIONAL DEMO · ' if window.demo else '') + 'Saved businesses and associated reviews'), 1)
-        self.refresh_selected_button = QPushButton('Refresh selected')
+        self.refresh_selected_button = self.refresh_button('Refresh selected', 'Reload the selected business and its reviews from saved data.')
         self.refresh_selected_button.clicked.connect(self.refresh_selected)
         toolbar.addWidget(self.refresh_selected_button)
-        self.refresh_all_button = QPushButton('Refresh all')
+        self.refresh_all_button = self.refresh_button('Refresh all', 'Reload all saved businesses and reviews.')
         self.refresh_all_button.clicked.connect(window.refresh)
         toolbar.addWidget(self.refresh_all_button)
         layout.addLayout(toolbar)
@@ -93,14 +94,6 @@ class ExplorePage(QWidget):
         self.category_choices = FacetPicker('Categories', 'All categories')
         self.category_filter = self.category_choices
         simple.addWidget(self.category_choices, 1)
-        rating_box = QWidget()
-        rating_layout = QVBoxLayout(rating_box)
-        rating_layout.setContentsMargins(0, 0, 0, 0)
-        rating_layout.addWidget(QLabel('Minimum rating'))
-        self.minimum = RatingSlider('Minimum rating')
-        rating_box.setMinimumWidth(240)
-        rating_layout.addWidget(self.minimum)
-        simple.addWidget(rating_box)
         self.advanced_toggle = QPushButton('Advanced filters ▸')
         self.advanced_toggle.setCheckable(True)
         simple.addWidget(self.advanced_toggle)
@@ -140,6 +133,8 @@ class ExplorePage(QWidget):
         form.addRow('Locations (any)', self.locations)
         self.neighborhoods = FacetPicker('Neighborhoods', 'All neighborhoods')
         form.addRow('Neighborhoods', self.neighborhoods)
+        self.minimum = RatingSlider('Minimum rating')
+        form.addRow('Minimum rating', self.minimum)
         self.maximum = RatingSlider('Maximum rating', 5)
         form.addRow('Maximum rating', self.maximum)
         self.review_min = QSpinBox()
@@ -212,7 +207,7 @@ class ExplorePage(QWidget):
             self.tables.append(table)
         self.tabs.addTab(window.logs, 'Activity')
         self.area_tools = AreaWorkspace(demo=window.demo, display=window.date_display, embedded=True)
-        self.tabs.addTab(self.area_tools, 'Area statistics / comparisons')
+        self.tabs.addTab(self.area_tools, 'Statistics')
         self.area_enabled.toggled.connect(self.apply_filters)
         self.summary = QLabel()
         self.summary.setObjectName('summary')
@@ -236,8 +231,11 @@ class ExplorePage(QWidget):
         self.review_dialog = RecordDetailsDialog(window, window.open_url, refresh=self.refresh_review)
         self.info = self.details_dialog.browser
         self.tables[0].selectionModel().selectionChanged.connect(self.show_details)
-        self.tables[0].clicked.connect(self.open_business_details)
-        self.tables[0].activated.connect(self.open_business_details)
+        self.tables[0].doubleClicked.connect(self.open_business_details)
+        for key in ('Return', 'Enter'):
+            shortcut = QShortcut(QKeySequence(key), self.tables[0])
+            shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            shortcut.activated.connect(lambda: self.open_business_details(self.tables[0].currentIndex()))
         self.tables[1].clicked.connect(self.open_review_details)
         self.tables[1].activated.connect(self.open_review_details)
         self.columns.itemChanged.connect(self.change_columns)
@@ -255,6 +253,26 @@ class ExplorePage(QWidget):
             widget.toggled.connect(self.apply_filters)
         self.category_choices.changed.connect(self.apply_filters)
         self.neighborhoods.changed.connect(self.apply_filters)
+
+    def refresh_button(self, name, explanation):
+        button = QToolButton()
+        button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        button.setIconSize(QSize(24, 24))
+        button.setFixedSize(40, 38)
+        button.setAccessibleName(name)
+        button.setToolTip(name + ' — ' + explanation + ' This does not scrape Google.')
+        return button
+
+    def update_refresh_icons(self):
+        color = self.palette().color(QPalette.ColorRole.ButtonText).name()
+        for button, content in (
+            (self.refresh_selected_button, '<circle cx="16" cy="16" r="2.5"/>'),
+            (self.refresh_all_button, '<path d="M12 12h8M12 16h8M12 20h8"/>'),
+        ):
+            svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><g fill="none" stroke="{color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M26 13a10.5 10.5 0 1 0 0 7M26 6v7h-7"/>{content}</g></svg>'
+            pixmap = QPixmap()
+            pixmap.loadFromData(svg.encode(), 'SVG')
+            button.setIcon(QIcon(pixmap))
 
     def toggle_advanced(self, expanded):
         self.advanced_panel.setVisible(expanded)
@@ -416,16 +434,18 @@ class ExplorePage(QWidget):
             return True
         # Materialize business membership once; reviews inherit every business filter.
         filtered = [row for row in self.window.models[0].rows if accepts(row)]
-        self.area_tools.filter_description = self.filter_description()
-        self.area_tools.update_saved(filtered)
-        self.area_tools.render()
-        if self.area_enabled.isChecked() and self.area_tools.area:
-            filtered = analyze(filtered, self.area_tools.area).rows
+        active_area = self.area_tools.area if self.area_enabled.isChecked() else None
+        geography = analyze(filtered, active_area) if active_area else None
+        if geography:
+            filtered = geography.rows
         matching = {row.get('cid') for row in filtered}
         self.proxies[0].predicate = lambda row: row.get('cid') in matching
         self.proxies[1].predicate = lambda row: row.get('place_cid') in matching
         for proxy in self.proxies:
             proxy.refresh()
+        # Statistics consume the same final membership as the business table.
+        visible = [row for row in self.window.models[0].rows if row.get('cid') in matching]
+        self.area_tools.update_explore(visible, active_area, geography)
         self.export_button.setEnabled(self.valid and self.tabs.currentIndex() < 2)
         self.format.setEnabled(self.valid and self.tabs.currentIndex() < 2)
         self.copy_button.setEnabled(self.valid and self.tabs.currentIndex() < 2)
@@ -434,25 +454,13 @@ class ExplorePage(QWidget):
         active = []
         if len(selected) > 1:
             active.append(f'{len(selected)} categories')
-        for enabled, name in ((bool(terms), 'locations'), (self.neighborhoods.restricted, 'neighborhoods'), (self.maximum.value() < 5, 'maximum rating'), (self.review_min.value() > 0, 'minimum reviews'), (self.status.currentIndex() > 0, 'status'), (bool(batch), 'batch'), (bool(self.since.text() or self.until.text()), 'discovery dates')):
+        for enabled, name in ((bool(terms), 'locations'), (self.neighborhoods.restricted, 'neighborhoods'), (self.minimum.value() > 0, 'minimum rating'), (self.maximum.value() < 5, 'maximum rating'), (self.review_min.value() > 0, 'minimum reviews'), (self.status.currentIndex() > 0, 'status'), (bool(batch), 'batch'), (bool(self.since.text() or self.until.text()), 'discovery dates')):
             if enabled:
                 active.append(name)
         active += [f'has {field}' for field, box in self.contacts.items() if box.isChecked()]
         self.active_filters.setText('Advanced filters active: ' + ', '.join(active))
         self.active_filters.setVisible(bool(active))
-        self.summary.setText(f'{self.proxies[0].rowCount():,} / {len(self.window.models[0].rows):,} businesses · {self.proxies[1].rowCount():,} associated reviews · Click a row for details')
-
-    def filter_description(self):
-        return ' · '.join([
-            'categories=' + (', '.join(sorted(self.category_choices.checked())) or ('none' if self.category_choices.restricted else 'all')),
-            self.category_mode.currentText(),
-            'neighborhoods=' + (', '.join(sorted(self.neighborhoods.checked())) or ('none' if self.neighborhoods.restricted else 'all')),
-            f'rating={self.minimum.value():g}–{self.maximum.value():g}',
-            f'search={self.search.text()}', f'locations={self.locations.text()}',
-            f'reviews≥{self.review_min.value()}', f'status={self.status.currentText()}',
-            'contacts=' + ','.join(k for k, v in self.contacts.items() if v.isChecked()),
-            f'batch={self.batch.currentText()}', f'from={self.since.text()}', f'until={self.until.text()}',
-        ])
+        self.summary.setText(f'{self.proxies[0].rowCount():,} / {len(self.window.models[0].rows):,} businesses · {self.proxies[1].rowCount():,} associated reviews · Double-click a business for details')
 
     def show_details(self, *_):
         rows = self.tables[0].selectionModel().selectedRows()
@@ -464,6 +472,8 @@ class ExplorePage(QWidget):
         self.details_dialog.set_record(row, BUSINESS_FIELDS)
 
     def open_business_details(self, index):
+        if not index.isValid():
+            return
         if QApplication.keyboardModifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier):
             return
         row = self.window.models[0].rows[self.proxies[0].mapToSource(index).row()]

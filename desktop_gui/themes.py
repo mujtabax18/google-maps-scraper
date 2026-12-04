@@ -60,13 +60,15 @@ def stylesheet_for(name):
         QScrollArea#sidebarScroll { border: 1px solid %(border)s; border-radius: 8px; }
         QGroupBox { font-weight: 600; border: 1px solid %(border)s; border-radius: 8px; margin-top: 14px; padding: 16px 8px 8px; }
         QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 5px; color: %(muted)s; }
-        QPushButton { background: %(surface)s; color: %(text)s; border: 1px solid %(border)s; border-radius: 6px; padding: 8px 12px; }
-        QPushButton:hover { background: %(hover)s; border-color: %(accent)s; }
-        QPushButton:pressed { background: %(selection)s; }
-        QPushButton:focus { border: 2px solid %(accent)s; padding: 7px 11px; }
+        QPushButton, QToolButton { background: %(surface)s; color: %(text)s; border: 1px solid %(border)s; border-radius: 6px; padding: 8px 12px; }
+        QPushButton:hover, QToolButton:hover { background: %(hover)s; border-color: %(accent)s; }
+        QPushButton:pressed, QToolButton:pressed { background: %(selection)s; }
+        QPushButton:focus, QToolButton:focus { border: 2px solid %(accent)s; padding: 7px 11px; }
+        QToolButton { padding: 5px; }
+        QToolButton:focus { padding: 4px; }
         QPushButton#primary { background: %(accent)s; color: #ffffff; border-color: %(accent)s; font-weight: 600; }
         QPushButton#primary:hover { background: %(accent_hover)s; }
-        QPushButton:disabled, QPushButton#primary:disabled { background: %(disabled_bg)s; color: %(disabled_text)s; border-color: %(border)s; }
+        QPushButton:disabled, QPushButton#primary:disabled, QToolButton:disabled { background: %(disabled_bg)s; color: %(disabled_text)s; border-color: %(border)s; }
         QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateTimeEdit { background: %(surface)s; color: %(text)s; border: 1px solid %(border)s; border-radius: 5px; padding: 6px; selection-background-color: %(selection)s; selection-color: %(selected_text)s; }
         QLineEdit { placeholder-text-color: %(muted)s; }
         QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: %(accent)s; }

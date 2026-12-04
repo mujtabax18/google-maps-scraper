@@ -1112,3 +1112,145 @@ GPT-6; exact deployed model identifier unavailable.
   Staged whitespace and preserved-core/license checks passed. The roadmap PDF is
   excluded. Sandbox Git metadata writes required execution outside its read-only
   Git mount; no remote operation is involved.
+
+## 2026-12-04 — Statistics match Explore and refine browsing controls
+
+**Human direction:** Remove rating from the top toolbar and keep it in Advanced
+filters. Statistics must describe Explore's business data rather than independently
+analyzing a selected area; map selection must filter business/review/export results
+and statistics together. Make refresh actions icon-only with tooltips, and require
+a double-click to open business details. This explicitly supersedes the previous
+circle-always statistics and single-click business-dialog behavior.
+**AI identity:** OpenAI Codex, identified by this session's instructions as based
+on GPT-6; exact deployed model identifier unavailable. Requirements are human;
+implementation and verification are AI-assisted. No independent review claimed.
+
+- Moved minimum rating beside maximum rating in Advanced filters. Hidden minimum
+  rating restrictions remain in the active-filter summary when the panel collapses.
+- Statistics now receive the same final membership as Explore's business table.
+  With no enabled map filter, businesses outside a remembered circle and businesses
+  without coordinates contribute normally. Counts, categories, mean/sample size,
+  recorded review totals and comparisons work without any map selection. Density
+  requires an active circle. Enabling the circle filters saved businesses, their
+  associated reviews, copies, exports and statistics together; no scrape or dataset
+  reload occurs. Optional provider observations stay separate and cannot replace
+  the saved-business statistics or comparison summaries.
+- Added a shared summarize helper for already-filtered rows, retaining geographic
+  analysis only for an enabled circle/provider results. Renamed the Explore tab to
+  Statistics / comparisons. Kept explicit source/context, exact category counts,
+  missing-value reporting and in-memory comparison limits.
+- Replaced Explore's two refresh labels with distinct single-record/all-record
+  icons, accessible action names and descriptive tooltips. Icons follow the active
+  palette, including System theme changes; manual/scoped refresh behavior remains.
+- Business mouse clicks select rows; double-click opens the existing dialog.
+  Explicit Enter/keypad-Enter shortcuts retain keyboard access without depending
+  on platform-specific single-click activation. Review click behavior is unchanged.
+  Preserved multi-row selection, details scrolling/copy stability and OS links.
+- Focused command:
+  `QT_QPA_PLATFORM=offscreen PYTHONPATH=tests python -m unittest test_desktop_gui.DesktopTests.test_merged_explore_is_table_first_and_rows_open_details_dialogs test_desktop_gui.DesktopTests.test_area_filters_the_shared_business_review_export_snapshot -v`:
+  **2 tests passed in 1.523 seconds**. Covers no single-click dialog, double-click /
+  Enter, icon labels/tooltips, advanced-only rating and its collapsed summary,
+  no-area statistics including ungeocoded/outside rows, mean/category/review totals,
+  comparisons without a radius, map-on/off membership and provider-source isolation.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: regenerated
+  the 26 temporary fictional captures. Inspected Light Explore, Dark advanced
+  controls and both statistics themes: the unfiltered table and statistics both
+  show eight fictional records, with no top rating and readable refresh icons.
+  PNG text/EXIF metadata checks passed. No user database or provider request used.
+- `QT_QPA_PLATFORM=offscreen python gui.py --demo --smoke-test`: exit 0,
+  `Fictional demo startup: OK`. Compilation, current local documentation targets
+  and `git diff --check` passed. Final full-suite result is recorded below.
+- Affected: desktop_gui/{app,area_analysis,area_workspace,explore,themes}.py;
+  tests/test_desktop_gui.py; scripts/capture_screenshots.py; fictional screenshots;
+  README.md, GUI_README.md, CHANGELOG.md, docs/DASHBOARD_CHANGES.md and this log.
+  Original scraper, CLI, optional Qt, licenses and no-hosted-automation policy are
+  preserved. Unrelated roadmap PDF remains untracked. No staging, commit or push.
+- Limits: Linux/Qt offscreen with temporary synthetic databases and mocked browser /
+  provider boundaries. No live scraping, provider/API request, physical desktop,
+  actual browser launching, Windows/macOS or independent audit validated.
+
+Final verification:
+
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v` (captured
+  via `2>&1 | tee /tmp/explore-refinement-tests.log`, with shell pipefail enabled):
+  **65 tests in 189.322 seconds; 64 passed, one optional MCP SDK test skipped**.
+  Exit 0. Includes the updated selection/activation, advanced rating, icon controls,
+  exact statistics membership, source isolation, scoped refresh and prior regressions.
+- Final whitespace check passed; original scraper/CLI/license/base requirements/
+  configuration/workflow paths have no changes. No staging, commit or publication.
+
+## 2026-12-04 — Remove comparisons and shorten Statistics
+
+**Human direction:** Remove comparisons and reduce the excessive text above the
+statistics table. This explicitly supersedes prior comparison controls/snapshots
+and permanently visible diagnostic/explanatory paragraphs.
+**AI identity:** OpenAI Codex, identified by this session's instructions as based
+on GPT-6; exact deployed model identifier unavailable. Human direction is separate
+from generated implementation and checks; no independent review is claimed.
+
+- Removed comparison controls, in-memory snapshots, comparison-table rendering and
+  unused filter-description serialization. Renamed the tab to Statistics.
+- Statistics now shows one line containing business count, average rating, recorded
+  review total and density only when a map filter is enabled. The category table
+  occupies the remaining space. Rated sample size, missing-value/map-exclusion
+  diagnostics and the multiple-category explanation are available on hover and
+  in the summary's accessible description. Removed repeated source/scope paragraphs
+  and the bottom disclaimer from the saved-statistics view.
+- Preserved exact business-table membership, all filters, manual/scoped refresh,
+  double-click details, provider loading, source separation and provider policy
+  attribution. Provider limits/credits/status remain in the separate provider view;
+  provider-loading labels now say provider data rather than comparison data.
+- Focused command:
+  `QT_QPA_PLATFORM=offscreen PYTHONPATH=tests python -m unittest test_desktop_gui.DesktopTests.test_area_filters_the_shared_business_review_export_snapshot test_area_research.AreaWorkspaceTests -v`:
+  **4 tests passed in 0.299 seconds**. Updated obsolete comparison assertions to
+  verify removed controls, compact summary/hover details and retained stale-provider
+  handling and map/source separation. Final full-suite result follows below.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: regenerated
+  26 captures from the temporary fictional dataset. Inspected Light and Dark
+  Statistics; both show a single metrics line and the full-height category table.
+  PNG metadata checks passed. The user's screenshot/data was not used in fixtures
+  or captures; no private database or provider request was used.
+- `QT_QPA_PLATFORM=offscreen python gui.py --demo --smoke-test`: exit 0,
+  `Fictional demo startup: OK`. `python -m compileall -q desktop_gui tests scripts/capture_screenshots.py`,
+  local documentation targets and `git diff --check` passed.
+- Affected: desktop_gui/{area_workspace,explore,planner_ui}.py;
+  tests/{test_area_research,test_desktop_gui}.py; scripts/capture_screenshots.py;
+  fictional screenshots; README.md, GUI_README.md, CHANGELOG.md,
+  docs/DASHBOARD_CHANGES.md and this log. Preserved earlier uncommitted refinements
+  and the unrelated roadmap PDF. No staging, commit, push or hosted automation.
+- Limits: Linux/Qt offscreen, temporary fictional databases and mocked browser /
+  provider boundaries only. No live scraping/API, browser launch, physical desktop,
+  Windows/macOS or independent audit validated. Original scraper/CLI/license remain
+  unchanged and Qt remains optional.
+
+Final verification:
+
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v` (captured
+  using `2>&1 | tee /tmp/compact-statistics-tests.log`, with shell pipefail enabled):
+  **65 tests in 170.801 seconds; 64 passed, one optional MCP SDK test skipped**.
+  Exit 0. Final `git diff --check` passed. No staging, commit or publication.
+
+## 2026-12-04 — Local commit of compact Statistics and browsing refinements
+
+**Human direction:** Create a local commit; no push requested.
+**AI identity:** OpenAI Codex, session identified as based on GPT-6; exact deployed
+model identifier unavailable. Human direction and generated implementation remain
+separately attributed.
+
+- Scope: ratings confined to Advanced filters; statistics follow filtered business
+  rows; icon-only refresh actions with tooltips; double-click business details;
+  comparison removal and compact metrics/category view, plus tests, docs and
+  fictional screenshots. The unrelated roadmap PDF remains untracked.
+- Latest full verification: 65 tests in 170.801 seconds, 64 passed and one optional
+  MCP SDK test skipped. Fictional demo startup, compilation, documentation targets,
+  screenshot inspection/metadata and whitespace checks passed. Runtime code has
+  not changed since that verification; only this commit record is added.
+- Stage an explicit file list and inspect staged filenames/text before committing.
+  Exclude private databases, scraped records, exports, credentials, local settings
+  and identifying user paths. Preserve the original scraper/CLI/license and use
+  the configured public GitHub no-reply author identity. No hosted automation,
+  push or external publication is included.
+- Staged review covered 28 explicit paths and their added text; no identifying
+  user paths, credential-like tokens, unexpected email domains or private/export
+  artifacts were found. All 14 changed staged PNGs lack text/EXIF metadata.
+  Whitespace and preserved-core/license checks passed. The roadmap PDF is excluded.

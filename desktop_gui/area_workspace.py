@@ -3,11 +3,11 @@ from datetime import datetime, timezone
 
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+    QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QPushButton,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QTabWidget, QHeaderView,
 )
 
-from .area_analysis import analyze, categories
+from .area_analysis import analyze, categories, summarize
 from .area_geometry import AreaSelection
 from . import map_providers
 
@@ -71,7 +71,7 @@ class ProviderWorker(QThread):
 
 
 class AreaWorkspace(QWidget):
-    """Results only. Selection lives on Start; provider controls live in Settings."""
+    """Explore statistics and separate optional provider observations."""
     open_url = Signal(str)
     refresh_all = Signal()
     refresh_selected = Signal(str)
@@ -82,15 +82,15 @@ class AreaWorkspace(QWidget):
         super().__init__(parent)
         self.demo, self.worker = demo, None
         self.display, self.embedded = display, embedded
-        self.filter_description = ''
+        self.explore_report = summarize([])
+        self.explore_area = None
         if display:
-            display.changed.connect(self.reformat_times)
+            display.changed.connect(self.render)
         self._area = AreaSelection(0, 0, 2) if demo else None
         self.area_name = 'Example district' if demo else 'No area selected'
         self.data_source = SAVED
         self.saved_rows, self.provider_rows, self.matches = [], [], []
         self.fetched_area, self.fetched_at = None, ''
-        self.comparisons = []
         self.request_context = None
         layout = QVBoxLayout(self)
         heading = text_label('Area research')
@@ -118,7 +118,7 @@ class AreaWorkspace(QWidget):
         business_view, stats_view = QWidget(), QWidget()
         business_layout, stats_layout = QVBoxLayout(business_view), QVBoxLayout(stats_view)
         self.views.addTab(business_view, 'Businesses')
-        self.views.addTab(stats_view, 'Statistics / compare areas')
+        self.views.addTab(stats_view, 'Statistics')
         self.businesses = table(['Business', 'Category', 'Distance km', 'Rating', 'Review count'])
         self.businesses.itemSelectionChanged.connect(self.row_selected)
         business_layout.addWidget(self.businesses, 1)
@@ -132,43 +132,38 @@ class AreaWorkspace(QWidget):
         self.refresh_one.clicked.connect(self.refresh_one_business)
         buttons.addWidget(self.refresh_one)
         business_layout.addLayout(buttons)
-        self.category_table = table(['Category', 'Businesses', 'Share of matches'])
-        stats_layout.addWidget(text_label('Businesses by category · each business can belong to several categories'))
+        self.category_table = table(['Category', 'Businesses', 'Share'])
         stats_layout.addWidget(self.category_table, 1)
-        compare_controls = QHBoxLayout()
-        self.compare_name = QLineEdit()
-        self.compare_name.setPlaceholderText('Name this area for comparison')
-        compare_controls.addWidget(self.compare_name, 1)
-        self.compare_button = QPushButton('Keep comparison')
-        self.compare_button.clicked.connect(self.keep_comparison)
-        compare_controls.addWidget(self.compare_button)
-        clear = QPushButton('Clear comparisons')
-        clear.clicked.connect(self.clear_comparisons)
-        compare_controls.addWidget(clear)
-        stats_layout.addLayout(compare_controls)
-        self.comparison_table = table(['Area / source / category / time', 'Radius', 'Matches', 'Per km²', 'Mean rating'])
-        stats_layout.addWidget(self.comparison_table, 1)
-        self.message = text_label('Choose your area using Start → Choose area on map.')
+        self.message = text_label('')
+        self.message.hide()
         layout.addWidget(self.message)
-        layout.addWidget(text_label('Counts describe available records, not all businesses. Missing coordinates are excluded. These figures do not measure demand, profitability or market saturation.'))
         self.category.currentIndexChanged.connect(self.render)
         self.update_categories()
         if embedded:
             heading.hide()
+            controls.removeWidget(self.category)
+            business_layout.insertWidget(0, self.category)
+            for widget in (self.coverage, self.google_credit, self.message):
+                layout.removeWidget(widget)
+                business_layout.addWidget(widget)
+            self.area_summary.hide()
             self.category.hide()
             self.refresh.hide()
             self.refresh_one.hide()
             self.views.setTabText(0, 'Optional provider listings')
             self.views.setCurrentIndex(1)
 
-    def reformat_times(self):
+    def update_explore(self, rows, area=None, geography=None):
+        """Explore supplies its final table rows; never reapply a hidden circle."""
+        self.saved_rows = rows
+        self.explore_area = area
+        self.explore_report = summarize(
+            rows, area=area,
+            missing=geography.missing_coordinates if geography else 0,
+            outside=geography.outside if geography else 0,
+            duplicates=geography.duplicates if geography else 0,
+        )
         self.render()
-        # Comparisons keep raw instants, reformatted whenever preferences change.
-        fill_table(self.comparison_table, self.formatted_comparisons())
-
-    def formatted_comparisons(self):
-        return [[description + ' / ' + (self.display.format(instant) if self.display and instant else instant or 'saved snapshot'), *values]
-                for description, instant, values in self.comparisons] if self.embedded else self.comparisons
 
     @property
     def area(self):
@@ -176,6 +171,7 @@ class AreaWorkspace(QWidget):
 
     def notify(self, message):
         self.message.setText(message)
+        self.message.setVisible(bool(message))
         self.status_changed.emit(message)
 
     def set_area(self, area, name='Selected map area'):
@@ -230,7 +226,7 @@ class AreaWorkspace(QWidget):
         worker.failed.connect(self.notify)
         worker.finished.connect(self.worker_finished)
         self.busy_changed.emit(True)
-        self.notify('Loading comparison data… No automatic retry; timeout is 35 seconds.')
+        self.notify('Loading provider data…')
         worker.start()
 
     def accept_provider(self, rows):
@@ -241,7 +237,7 @@ class AreaWorkspace(QWidget):
         self.fetched_area = self.area
         self.fetched_at = datetime.now(timezone.utc).isoformat()
         self.update_categories()
-        self.notify('Comparison data loaded. View Explore → Area statistics / comparisons for results; data stays in memory.')
+        self.notify('Provider data loaded.')
 
     def worker_finished(self):
         self.worker.deleteLater()
@@ -252,14 +248,15 @@ class AreaWorkspace(QWidget):
         source = self.data_source
         area = self.area
         rows = self.saved_rows if source == SAVED else self.provider_rows if self.fetched_area == area else []
-        report = self.report = analyze(rows if area else [], area or AreaSelection(0, 0, 2), self.category.currentData() or '')
-        self.matches = report.rows
+        listings = analyze(rows if area else [], area or AreaSelection(0, 0, 2), self.category.currentData() or '') if not self.embedded or source != SAVED else self.explore_report
+        report = self.report = self.explore_report if self.embedded else listings
+        self.matches = listings.rows
         stale = area is None or (source != SAVED and self.fetched_area != area)
-        self.area_summary.setText((f'{self.area_name} · {area.radius_km:g} km radius' + (' · Statistics describe this circle; use the checkbox above to restrict table results.' if self.embedded else '')) if area else 'Choose an area on the map to see its statistics.')
+        self.area_summary.setText(f'{self.area_name} · {area.radius_km:g} km radius' if area else 'Choose an area on the map to see its statistics.')
         coverage = ('Saved snapshot · Refresh reads SQLite; it does not search again.' if source == SAVED else
                     'Nearby Search sample, at most 20 results; NOT a total business count.' if source == GOOGLE else
                     'OpenStreetMap contributors / ODbL · selected named commercial features only; feature centers and coverage vary.')
-        self.coverage.setText(f'{source} · {coverage}' + ('\nLoad comparison data in Settings for the current area.' if stale and source != SAVED else ('\n' + (self.display.format(self.fetched_at) if self.display else self.fetched_at) if self.fetched_at else '')))
+        self.coverage.setText(f'{source} · {coverage}' + ('\nLoad provider data in Settings for the current area.' if stale and source != SAVED else ('\n' + (self.display.format(self.fetched_at) if self.display else self.fetched_at) if self.fetched_at else '')))
         self.google_credit.setVisible(source == GOOGLE)
         credits = '; '.join(str(a.get('provider', '')) + ' ' + str(a.get('providerUri', '')) for row in rows for a in row.get('attributions', []) if isinstance(a, dict))
         self.google_credit.setText('Google Maps' + (' · ' + credits if credits else ''))
@@ -269,14 +266,24 @@ class AreaWorkspace(QWidget):
             self.views.tabBar().setVisible(source != SAVED)
         self.refresh.setVisible(source == SAVED and not self.embedded)
         self.refresh_one.setVisible(source == SAVED and not self.embedded)
-        mean = f'{report.mean_rating:.2f} ({report.rated_count} rated)' if report.mean_rating is not None else 'Unavailable'
-        self.stats.setText(f'{len(report.rows)} matching records · {report.density:.2f} records/km² · Mean rating: {mean}\n'
-                           f'Review total: {report.review_total} · Missing ratings: {report.missing_ratings} · Missing review counts: {report.missing_review_counts}\n'
-                           f'Excluded: {report.missing_coordinates} missing/invalid coordinates, {report.outside} outside circle · {report.duplicates} duplicate IDs removed')
-        fill_table(self.businesses, [[row.get('name', ''), row.get('categories', ''), f"{row['distance_km']:.3f}", row.get('rating') if row.get('rating') is not None else '—', row.get('review_count') if row.get('review_count') is not None else '—'] for row in report.rows])
+        mean = f'{report.mean_rating:.2f} avg rating' if report.mean_rating is not None else 'No ratings'
+        count = len(report.rows)
+        metrics = [f'{count:,} ' + ('business' if count == 1 else 'businesses'), mean, f'{report.review_total:,} reviews']
+        if report.density is not None:
+            metrics.append(f'{report.density:.2f}/km²')
+        self.stats.setText(' · '.join(metrics))
+        details = (f'{report.rated_count:,} rated businesses; {report.missing_ratings:,} missing ratings; '
+                   f'{report.missing_review_counts:,} missing review counts.\n'
+                   f'Map exclusions: {report.missing_coordinates:,} missing/invalid coordinates, '
+                   f'{report.outside:,} outside circle; {report.duplicates:,} duplicate IDs removed.\n'
+                   'Statistics follow the filtered business table. A business can belong to several categories, '
+                   'so category shares may total more than 100%. These are observed records, not a business census.')
+        self.stats.setToolTip(details)
+        self.stats.setAccessibleDescription(details)
+        self.category_table.setToolTip('Businesses can belong to several categories; shares may total more than 100%.')
+        fill_table(self.businesses, [[row.get('name', ''), row.get('categories', ''), f"{row['distance_km']:.3f}" if 'distance_km' in row else '—', row.get('rating') if row.get('rating') is not None else '—', row.get('review_count') if row.get('review_count') is not None else '—'] for row in listings.rows])
         fill_table(self.category_table, [[name, count, f'{100 * count / len(report.rows):.1f}%'] for name, count in report.category_counts])
         self.selected_text.clear()
-        self.compare_button.setEnabled(not stale)
 
     def map_rows(self):
         # Google records must never be displayed on the OSM map.
@@ -305,25 +312,3 @@ class AreaWorkspace(QWidget):
         else:
             from .data import maps_url
             self.open_url.emit(maps_url(row))
-
-    def keep_comparison(self):
-        if not self.compare_button.isEnabled():
-            return
-        report, area = self.report, self.area
-        mean = '—' if report.mean_rating is None else f'{report.mean_rating:.2f}'
-        name = self.compare_name.text().strip() or self.area_name
-        description = f'{name} / {self.data_source} / {self.category.currentText()} / {self.fetched_at or "saved snapshot"}'
-        values = [f'{area.radius_km:g} km', len(report.rows), f'{report.density:.2f}', mean]
-        if self.embedded:
-            description = f'{name} / {self.data_source} / {self.filter_description if self.data_source == SAVED else self.category.currentText()}'
-            self.comparisons.append((description, self.fetched_at, values))
-        else:
-            self.comparisons.append([description, *values])
-        self.comparisons = self.comparisons[-10:]
-        self.views.setCurrentIndex(1)
-        fill_table(self.comparison_table, self.formatted_comparisons())
-        self.notify('Comparison kept in memory (latest 10). Compare equivalent sources, categories and collection times.')
-
-    def clear_comparisons(self):
-        self.comparisons.clear()
-        fill_table(self.comparison_table, [])

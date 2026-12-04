@@ -185,18 +185,13 @@ class AreaWorkspaceTests(unittest.TestCase):
         for obsolete in ('lat', 'lng', 'source', 'api_key', 'fetch', 'canvas'):
             self.assertFalse(hasattr(self.page, obsolete), obsolete)
 
-    def test_provider_staleness_comparison_and_osm_only_pins(self):
+    def test_provider_staleness_and_osm_only_pins(self):
         self.page.set_source(OSM)
         self.page.request_context = OSM, self.page.area
         self.page.accept_provider([{'osm_id': 'node/1', 'lat': 0, 'lng': 0, 'name': 'Example', 'categories': 'Cafe'}])
         self.assertEqual(len(self.page.map_rows()), 1)
-        self.page.keep_comparison()
-        self.assertEqual(len(self.page.comparisons), 1)
-        self.assertEqual(self.page.comparisons[0][1], '2 km')
         self.page.set_area(AreaSelection(0, 0, 3))
         self.assertEqual(self.page.matches, [])
-        self.assertFalse(self.page.compare_button.isEnabled())
-        self.assertEqual(len(self.page.comparisons), 1)
         self.page.accept_provider([{'name': 'Old result', 'lat': 0, 'lng': 0}])
         self.assertEqual(self.page.matches, [])
         self.assertIn('Discarded', self.page.message.text())

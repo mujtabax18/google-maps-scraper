@@ -45,7 +45,7 @@ class AreaReport:
     duplicates: int
     outside: int
     category_counts: list
-    density: float
+    density: float | None
     mean_rating: float | None
     rated_count: int
     review_total: int
@@ -80,9 +80,14 @@ def analyze(rows, area, category=''):
         else:
             outside += 1
     matches.sort(key=lambda row: (row['distance_km'], str(row.get('name') or '')))
+    return summarize(matches, area=area, missing=missing, duplicates=duplicates, outside=outside)
+
+
+def summarize(rows, *, area=None, missing=0, duplicates=0, outside=0):
+    """Describe exactly the supplied business rows, including ungeocoded records."""
     counts, names = Counter(), {}
     ratings, reviews = [], []
-    for row in matches:
+    for row in rows:
         names.update(categories(row))
         counts.update(categories(row).keys())
         rating = number(row.get('rating'), 0, 5)
@@ -91,8 +96,8 @@ def analyze(rows, area, category=''):
         review_count = number(row.get('review_count'))
         if review_count is not None:
             reviews.append(int(review_count))
-    return AreaReport(matches, missing, duplicates, outside,
+    return AreaReport(rows, missing, duplicates, outside,
                       [(names[key], count) for key, count in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))],
-                      len(matches) / (math.pi * radius ** 2),
+                      len(rows) / (math.pi * validate_radius(area.radius_km) ** 2) if area else None,
                       sum(ratings) / len(ratings) if ratings else None, len(ratings), sum(reviews),
-                      len(matches) - len(ratings), len(matches) - len(reviews))
+                      len(rows) - len(ratings), len(rows) - len(reviews))

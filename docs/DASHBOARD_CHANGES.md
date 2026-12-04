@@ -182,3 +182,24 @@ selectors replace cramped lists and free-text date entry. Settings holds databas
 identity/switching and persistent date/time presentation; Export type is beside
 Export. Raw records/exports retain timestamps. See GUI_README.md for current controls
 and AI_DEVELOPMENT_LOG.md for local test and screenshot evidence.
+
+
+## Statistics follow the business table — 2026-12-04
+
+Explore statistics now consume the business table's final filtered membership,
+including records without coordinates when no map restriction is active. The map
+selection is solely another filter for businesses, reviews, exports and statistics;
+optional provider listings do not replace saved-business statistics. Counts and
+comparisons work without an area, while density requires an active circle filter.
+Rating controls are confined to Advanced filters. Refresh controls use icons with
+tooltips and accessible names. Business dialogs open by double-click or Enter;
+single clicks select rows, and review click behavior is unchanged.
+
+
+## Compact Statistics — 2026-12-04
+
+Comparison controls and saved comparison rows have been removed at the owner's
+request. Statistics now shows one line of metrics and the category table. Hover
+details hold sample size, missing-value and map-exclusion diagnostics. Scope/source
+explanations are no longer repeated above the table. Required provider attribution
+and sample limitations remain in the separate optional-provider listings view.

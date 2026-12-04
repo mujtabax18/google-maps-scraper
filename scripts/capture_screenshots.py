@@ -135,11 +135,8 @@ def main():
             window.settings_page.findChild(QScrollArea).verticalScrollBar().setValue(0)
             window.pages_nav.setCurrentWidget(window.explore_page)
             window.explore_page.tabs.setCurrentWidget(window.area_research)
-            window.explore_page.area_enabled.setChecked(True)
+            window.explore_page.area_enabled.setChecked(False)
             window.area_research.views.setCurrentIndex(1)
-            window.area_research.compare_name.setText('Example district')
-            window.area_research.clear_comparisons()
-            window.area_research.keep_comparison()
             app.processEvents()
             if not window.grab().save(str(destination / f'{theme.lower()}-statistics.png')):
                 raise RuntimeError('Could not capture statistics')

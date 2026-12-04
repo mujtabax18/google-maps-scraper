@@ -328,6 +328,7 @@ class Window(QMainWindow):
         app = QApplication.instance()
         app.setPalette(palette_for(name))
         app.setStyleSheet(stylesheet_for(name))
+        self.explore_page.update_refresh_icons()
         # Rich text links use the same accessible accent as native Qt controls.
         from .themes import THEMES
         for dialog, fields in ((self.explore_page.details_dialog, BUSINESS_FIELDS), (self.explore_page.review_dialog, REVIEW_FIELDS)):

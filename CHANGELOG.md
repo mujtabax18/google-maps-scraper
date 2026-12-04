@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-04 — Compact Statistics without comparisons
+
+- Removed comparison controls, snapshots and the comparison table. The tab is now
+  named Statistics, with one metrics line and a full-height category breakdown.
+- Moved missing-value counts, rated sample size and map exclusions into hover
+  details; removed repeated source, scope and explanatory text from Statistics.
+- Retained provider attribution and limits in the separate provider listings view.
+  Provider-loading controls now use provider-data wording rather than comparisons.
+- Updated regressions, documentation and fictional Light/Dark screenshots.
+
+## 2026-12-04 — Statistics follow Explore results and simpler browsing controls
+
+- Statistics now summarize the exact filtered business-table membership, without
+  requiring an area. Disabled map filtering includes ungeocoded/outside records;
+  enabling the circle filters businesses, reviews, exports and statistics together.
+  Density is unavailable without an active map filter. Optional provider listings
+  remain separate and never replace saved-business statistics or comparisons.
+- Moved minimum rating into Advanced filters alongside maximum rating, retaining
+  active-filter summaries when collapsed. Removed the rating control from the top.
+- Changed Explore refresh actions to distinct icons with descriptive tooltips and
+  accessible names; retained scoped/manual loading.
+- Business details now require a double-click with the mouse; single clicks select
+  rows. Enter remains available for keyboard access. Review clicks are unchanged.
+- Updated offline checks, user guides and fictional screenshots in both themes.
+
 ## 2026-12-04 — Area tools merged into Explore and easier filters
 
 - Removed the separate Area research page. Explore's map-circle filter now applies

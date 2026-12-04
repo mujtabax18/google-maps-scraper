@@ -113,10 +113,11 @@ On **Start**, click **Choose area on map**. OpenStreetMap loads in a large dialo
 search for a place, drag or click to position your pin, zoom with the mouse wheel,
 and adjust **Radius** in kilometres. Click **Use this area**, then **Start extraction**.
 There are no coordinate or provider fields in the dialog. Grid searches can return
-listings outside the circle; statistics filter saved records by distance.
+listings outside the circle; Explore’s map filter limits saved results by distance.
 
-**Explore → Area statistics / comparisons** shows saved business counts, categories,
-density, ratings and area comparisons. Choose an area directly in Explore and enable
+**Explore → Statistics** summarizes the businesses currently shown
+in Explore, including every active filter. Statistics work without a selected area;
+density is available when the map filter is enabled. Choose an area directly in Explore and enable
 **Within selected area** to filter its businesses, reviews and exports. Optional OSM observations and paid Google Places settings/keys
 are under **Settings → Maps and optional data providers**. The existing scraper
 remains the extraction default. Optional Google requests return at most 20 results
@@ -128,7 +129,7 @@ Counts describe available records, not market demand or saturation.
 ### 3. Filter, inspect, and export
 
 Open **Explore** for all saved businesses and associated reviews. The table fills
-most of the page. Search, category and minimum rating are visible; expand
+most of the page. Search and category are visible; expand
 **Advanced filters** only when you need more control.
 
 | Action | How to use it |
@@ -137,9 +138,9 @@ most of the page. Search, category and minimum rating are visible; expand
 | Search | Type a name, address, phone, email or another business value. |
 | Advanced filtering | Expand **Advanced filters** for category any/all matching, locations, searchable neighborhood selections, contacts, rating range, review counts, status, batch and calendar/time selectors. Collapsing keeps your filters. |
 | Sort | Click a column heading; numeric fields sort numerically. |
-| Read details | Click a business or review row to open its details in a separate dialog. |
-| Refresh one record | Use **Refresh selected**, or **Refresh saved details** in the dialog. |
-| Refresh everything | Use **Refresh all** to reload businesses, reviews and categories from SQLite. |
+| Read details | Double-click a business row, or press Enter, to open its details. Review rows still open with a click or Enter. |
+| Refresh one record | Use the **Refresh selected** icon (hover for its tooltip), or **Refresh saved details** in the dialog. |
+| Refresh everything | Use the **Refresh all** icon (hover for its tooltip) to reload all saved businesses, reviews and categories. |
 | Open Google Maps | Choose **Open Google Maps** in the business details dialog. |
 | Export | Open **Export…** and choose matching or selected rows. Choose CSV/TSV/JSON/HTML beside **Export…**. Column choices are under Advanced filters. |
 | Select several rows | Ctrl/Shift-click rows; this selects rows without opening dialogs. |
@@ -149,7 +150,8 @@ The former Extracted data and Area research pages are merged into Explore. All b
 restrict associated reviews and filtered exports. A few useful columns appear by
 default; all fields remain available in dialogs and under Advanced filters.
 
-Minimum and maximum ratings have sliders with exact numeric inputs. **Settings**
+Minimum and maximum rating sliders are available only under **Advanced filters**,
+with exact numeric inputs. Single clicks select business rows without opening a dialog. **Settings**
 holds database switching/current database and app-wide date/time display formats.
 Calendar/time bounds use UTC; raw stored/exported values remain unchanged.
 
@@ -170,7 +172,7 @@ See the [complete GUI guide](GUI_README.md) for details and troubleshooting.
 - One Explore workspace with basic controls, optional advanced filters, selected
   export columns, CSV/TSV/JSON/HTML exports and on-demand business/review dialogs.
 - A simple map dialog on Start with location search, pan/zoom, draggable pin and
-  kilometre radius, plus area statistics/comparisons and optional providers in Settings.
+  kilometre radius, plus statistics and optional providers in Settings.
 - Manual refresh controls and stable details scrolling/text selection.
 - External links that follow the OS browser association. There is no embedded browser.
 - Offline tests, reproducible screenshots, and contributor instructions.
@@ -187,7 +189,7 @@ with a temporary demonstration database.
 | Page | Purpose |
 | --- | --- |
 | **Start** | Category, location, Choose area on map dialog and Start extraction, with optional controls under Advanced. |
-| **Explore** | Business/review tables, searchable category/neighborhood selections, rating sliders, map-circle filtering, area statistics/comparisons, details and exports. |
+| **Explore** | Business/review tables, searchable category/neighborhood selections, rating sliders, map-circle filtering, statistics, details and exports. |
 | **Extraction / batches** | Current search, job progress, new/existing listings, stop control, dated history and your result assessments. |
 | **AI planner** | Translate a request into JSON, review its searches, run them sequentially, and save responses and ratings locally. |
 | **Settings** | Current database and database switching, shared date/time formats, map/data providers, optional Google Places key and explicit provider requests, plus AI model/key, browser AI URL and local MCP configuration. |
