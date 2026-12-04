@@ -109,3 +109,26 @@ is credited separately from the generated implementation.
   upstream repository. Git author identity uses the owner's public GitHub login
   and GitHub no-reply address, rather than a private email. The contribution
   disclosure above defines the human and AI roles.
+
+
+## 2026-12-04 — Published fork and CI runtime correction
+
+**AI identity and direction:** Same Codex/GPT-6-based session, with the exact
+model identifier unavailable; this continues the owner's authorized publication task.
+
+- Created the public fork at https://github.com/mujtabax18/google-maps-scraper.
+- Published release commit `02d4305`. The original repository remains the local
+  upstream remote, and the fork is the origin remote.
+- Compared the published GitHub tree with local Git: all **54 files** and blob
+  hashes matched. No runtime-data or credential file extensions were present.
+- The first remote CI run failed during Qt import because the runner lacked
+  `libEGL.so.1`; it did not reach the tests. The other matrix job was cancelled by
+  the default fail-fast behavior. This was an environment/setup failure, not a
+  successful test result.
+- Added `libegl1`, `libopengl0`, `libxkbcommon0`, and `libdbus-1-3` installation to
+  the workflow and disabled matrix fail-fast. Added the missing-library guidance
+  to GUI_README.md and recorded the correction in CHANGELOG.md.
+- Original failing-run evidence:
+  https://github.com/mujtabax18/google-maps-scraper/actions/runs/47296446168
+- The correction changes CI configuration and documentation only; the 14 local
+  tests had already passed, and runtime source files remain unchanged.

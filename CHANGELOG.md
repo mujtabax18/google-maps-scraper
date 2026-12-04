@@ -40,3 +40,10 @@ The original scraper implementation is unchanged.
   the new release files. Screenshots contain only fictional records.
 
 See [docs/AI_DEVELOPMENT_LOG.md](docs/AI_DEVELOPMENT_LOG.md) for validation evidence.
+
+### CI runner correction — 2026-12-04
+
+- Added the Linux EGL/OpenGL, XKB, and D-Bus runtime libraries required by Qt on
+  minimal GitHub runners, including offscreen tests.
+- Disabled matrix fail-fast so Python 3.11 and 3.13 report their results independently.
+- Documented the shared-library requirement in GUI troubleshooting.

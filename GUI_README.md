@@ -93,7 +93,10 @@ and unlimited pages increase discovery, but cannot guarantee every listing or re
 
 - Missing PySide6: install `requirements-gui.txt` using the same Python used to launch.
 - Linux Qt platform errors: check that a desktop session and your distribution's
-  Qt/XCB and graphics system libraries are installed.
+  Qt/XCB and graphics system libraries are installed. On minimal Debian/Ubuntu
+  installations, the Qt runtime may need `libegl1`, `libopengl0`, `libxkbcommon0`,
+  and `libdbus-1-3`. In particular, a missing `libEGL.so.1` requires `libegl1`.
+  Offscreen testing still requires these shared libraries.
 - A completed search returns no new results: enable **Revisit completed searches**.
 - Extraction halts or returns an error: inspect **Activity**. Stored data remains browsable.
 
