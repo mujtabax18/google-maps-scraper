@@ -357,27 +357,21 @@ runpy.run_module('desktop_gui.runner', run_name='__main__')
         finally:
             db.close()
 
-    def test_planner_preview_is_required_and_queue_uses_original_runner(self):
+    def test_planner_single_click_validates_and_queue_uses_original_runner(self):
         from test_planning import PLAN
         window = Window(self.path)
         try:
             self.wait_for(lambda: window.loader is None)
             planner = window.planner
-            planner.request.setPlainText('Find fictional businesses')
-            planner.response.setPlainText(json.dumps(PLAN))
+            planner.response.setPlainText('incomplete reply')
             with patch.object(window, 'start_run') as start:
-                planner.run_reviewed()
+                planner.start_button.click()
                 start.assert_not_called()
-            self.assertIsNotNone(planner.validate())
-            planner.response.insertPlainText(' invalid')
-            with patch.object(window, 'start_run') as start:
-                planner.run_reviewed()
-                start.assert_not_called()
+            self.assertIn('complete JSON reply', planner.message.text())
             planner.response.setPlainText(json.dumps(PLAN))
-            planner.validate()
-            key = planner.plan_id
             window.build_arguments = lambda: ['-u', '-m', 'desktop_gui.runner', 'report', '--db', str(self.path), '--direct']
-            planner.run_reviewed()
+            planner.start_button.click()
+            key = planner.plan_id
             self.wait_for(lambda: len(window.dashboard.history.rows()) == 2 and not window.plan_queue and window.process.state() == QProcess.ProcessState.NotRunning)
             self.assertEqual({r['plan_id'] for r in window.dashboard.history.rows()}, {key})
             self.assertEqual({r['search'] for r in window.dashboard.history.rows()}, {'Dentists in Example City', 'bookshops in Example City'})
@@ -386,7 +380,7 @@ runpy.run_module('desktop_gui.runner', run_name='__main__')
         finally:
             window.close()
 
-    def test_mcp_inbox_import_needs_validation_and_never_starts_search(self):
+    def test_mcp_inbox_import_waits_for_start_button(self):
         from desktop_gui.mcp_inbox import inbox_history
         from test_planning import PLAN
         with patch.dict(os.environ, {'MAPS_EXPLORER_INBOX': str(self.path.with_name('inbox.sqlite3'))}):
@@ -399,10 +393,40 @@ runpy.run_module('desktop_gui.runner', run_name='__main__')
                     window.planner.load_inbox()
                     self.assertEqual(window.planner.saved.count(), 1)
                     window.planner.load_saved()
-                    window.planner.run_reviewed()
                     start.assert_not_called()
+                    window.planner.start_button.click()
+                    start.assert_called_once()
             finally:
                 window.close()
+
+    def test_pasted_twenty_search_reply_starts_without_prompt_or_preview(self):
+        window = Window(self.path)
+        try:
+            self.wait_for(lambda: window.loader is None)
+            planner = window.planner
+            plan = {'searches': [{'category': f'Example category {i}', 'location': 'Example City', 'query': ''} for i in range(20)], 'rationale': 'Fictional coverage example.'}
+            raw = ('\\\\\\' + '\n').join(json.dumps(plan, indent=2).splitlines())
+            planner.response.setPlainText(raw)
+            self.assertFalse(planner.options_toggle.isChecked())
+            self.assertFalse(planner.preview.isVisible())
+            self.assertEqual(planner.request.toPlainText(), '')
+            planner.run_plan.disconnect(window.run_plan)
+            with patch.object(window, 'start_run') as start:
+                from unittest.mock import Mock
+                run = Mock()
+                planner.run_plan.connect(run)
+                planner.start_button.click()
+                start.assert_not_called()
+                self.assertEqual(run.call_args.args[0], plan)
+                saved = planner.history.plans()[0]
+                self.assertEqual(saved['response'], raw)
+                self.assertEqual(saved['request'], '')
+                self.assertEqual(run.call_args.args[1], saved['id'])
+                planner.response.setPlainText('{broken')
+                planner.start_button.click()
+                self.assertEqual(run.call_count, 1)
+        finally:
+            window.close()
 
     def test_incomplete_jobs_cancel_plan_queue_even_with_zero_exit(self):
         window = Window(self.path)

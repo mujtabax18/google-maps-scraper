@@ -100,7 +100,7 @@ See the [complete GUI guide](GUI_README.md) for details and troubleshooting.
 - A separate extraction dashboard with live listing notifications, job progress,
   dated batch history, UTC time filters, batch exports and result assessments.
 - Optional AI search planning: browser copy/paste, OpenAI API, or a local MCP host.
-  AI produces reviewed JSON search plans; the original scraper collects results.
+  AI produces JSON search plans; the original scraper collects results.
 - Database-wide category discovery, exact category filtering, search, and numeric sorting.
 - CSV/JSON exports and clipboard copying.
 - Manual refresh controls and stable details scrolling/text selection.
@@ -130,11 +130,14 @@ cannot be reconstructed. The progress bar measures completed search jobs, and
 can reach 100% while details are still being enriched. It does not measure Maps
 coverage. New/existing counts refer to unique listings encountered in that batch.
 
-AI is optional. For the browser workflow, describe your search on **AI planner**,
-choose **Copy browser prompt**, paste it into your preferred browser AI, and paste
-its JSON response back. Choose **Validate and save response**, read the preview,
-then **Run reviewed plan**. This route needs no API key and can use the browser
-service's available free tier. Manual JSON plans also work. AI does not import
+AI is optional. Already have GPT's JSON reply? Open **AI planner**, paste it, and
+click **Start searches**. The app validates and saves it automatically, then runs
+its searches. **Preview searches (optional)** lets you inspect the plan first.
+Extra trailing backslashes from copied replies and JSON code fences are accepted.
+You do not need to re-enter your original prompt. For prompt generation, open
+**Prompt tools and saved plans**, describe your search, choose **Copy browser
+prompt**, and paste it into your preferred browser AI. This needs no API key and
+can use the browser service's available free tier. Manual JSON plans also work. AI does not import
 business lists or replace extraction. Stop cancels the remaining plan queue.
 
 For OpenAI API planning, enter your model and session-only API key in **Settings**
@@ -145,7 +148,7 @@ notes stay in the private local history; do not enter secrets into planning text
 
 For a **local MCP host**, optionally install `requirements-mcp.txt`, copy the
 configuration shown in Settings, and ask the host AI to prepare/save a search plan.
-Back in the app, use **Load MCP inbox** to review it. This is a local stdio bridge;
+Back in the app, open **Prompt tools and saved plans** and use **Load MCP inbox**. This is a local stdio bridge;
 it is not a hosted remote MCP endpoint for OpenAI's Responses API. The app's direct
 OpenAI integration works separately. See the [full guide](GUI_README.md#local-mcp-connection)
 for setup and the [change-by-change verification and rollback guide](docs/DASHBOARD_CHANGES.md).

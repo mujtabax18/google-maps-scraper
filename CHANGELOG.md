@@ -83,3 +83,16 @@ See [docs/AI_DEVELOPMENT_LOG.md](docs/AI_DEVELOPMENT_LOG.md) for validation evid
 - Final local result: 25 tests pass with MCP installed; the default installation
   passes 24 tests and explicitly skips the optional MCP test. No live paid/API or
   Google extraction calls, real browser launches, pushes or hosted automation.
+
+## Simpler paste-and-start planning — 2026-12-04
+
+- Simplified AI planner to one reply box and **Start searches**. That action
+  validates/saves the pasted reply automatically and starts its search queue;
+  the original intention and a separate preview step are no longer required.
+- Kept **Preview searches (optional)** and tucked prompt/API/inbox/history tools
+  under **Prompt tools and saved plans**.
+- Accepted copied line-continuation backslashes and whitespace entities outside
+  JSON strings, plus a single JSON code block with surrounding explanation.
+  Preserved string escapes and strict plan limits; malformed replies still stop
+  before extraction and show a specific parsing hint.
+- Updated guides, MCP handoff text, fictional screenshots and offline regressions.

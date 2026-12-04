@@ -99,7 +99,7 @@ def main():
                 'rationale': 'One fictional example search. Review coverage after extraction.'}
         window.planner.request.setPlainText('Find dentists in Example City')
         window.planner.response.setPlainText(json.dumps(plan, indent=2))
-        window.planner.validate()
+        # Capture the simple paste-and-start view; optional tools stay collapsed.
         window.settings_page.model.setText('Your structured-output model')
         window.settings_page.mcp_config.setPlainText('Example MCP configuration (replace paths for your computer):\n' + json.dumps({
             'mcpServers': {'maps-planner': {'command': 'python', 'args': ['-m', 'desktop_gui.mcp_server'], 'cwd': '/path/to/project'}}}, indent=2))

@@ -291,3 +291,42 @@ exact deployed model identifier unavailable. No independent review/audit claimed
   screenshot PNGs lack textual/EXIF metadata. Whitespace checks pass. Explicit
   staging excludes databases, exports, credential/configuration files and private
   machine paths; commit identity uses the existing GitHub no-reply address.
+
+## 2026-12-04 — Simplify pasted GPT replies (local only)
+
+**Human direction:** Owner reported an unnecessarily difficult planner flow and a
+GPT JSON reply rejected after copying with trailing backslashes. Requested a page
+where pasting the reply is enough to start through a simple action.
+**AI identity:** OpenAI Codex, identified by this session as GPT-6-based; exact
+model identifier unavailable. No independent review or manual authorship claimed.
+
+- Replaced mandatory validate/preview/run steps with **Start searches**, which
+  validates and saves the current pasted reply before emitting the search plan.
+  The original prompt is optional. Kept preview optional and collapsed prompt,
+  API, MCP inbox, saved-plan and assessment tools. Importing/pasting/generating a
+  reply alone never begins extraction. This intentionally changes the earlier
+  mandatory preview behavior at the owner's request; all other manual-refresh,
+  category/theme and original scraper boundaries are preserved.
+- Added parsing for extra end-of-line backslashes and copied whitespace entities
+  only outside JSON strings. Preserved quote/backslash/newline escapes within
+  values, schema/size limits and invalid-input rejection. Syntax errors report a
+  line/column hint instead of incorrectly describing the reply as business results.
+- Offline regressions cover a fictional 20-search pasted reply with three trailing
+  backslashes per line, no original prompt or preview, automatic local response
+  saving, subsequent invalid edits, escaped string preservation, and actual
+  two-search runner queue execution using the offline report command. Importing
+  inbox plans still waits for Start. No user-supplied location or screenshots were
+  copied into fixtures, public screenshots or logs.
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`: 27 tests ran
+  in 19.148 seconds, **26 passed, optional MCP protocol test skipped** because its
+  SDK is absent in the normal Python environment. API and browser boundaries are
+  mocked. No live scraping, browser launch, API call or MCP host integration tested.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: regenerated
+  fictional screenshots; inspected the simplified planner in Light and Dark.
+  Kept unchanged batch screenshots at their previous demonstration timestamps.
+- `python -m compileall -q desktop_gui tests scripts/capture_screenshots.py` and
+  `git diff --check` passed. Documentation now describes paste → Start searches.
+- Affected: desktop_gui/{planning,planner_ui,app,mcp_server}.py, planning/GUI tests,
+  scripts/capture_screenshots.py, planner PNGs, README.md, GUI_README.md,
+  docs/DASHBOARD_CHANGES.md, CHANGELOG.md and this log. One follow-up local commit;
+  no push, hosted automation, core scraper changes or private runtime files.

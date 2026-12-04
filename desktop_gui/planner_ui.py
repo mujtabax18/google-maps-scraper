@@ -91,16 +91,43 @@ class PlannerPage(QWidget):
         self.saved_response = None
         self.saved_request = None
         layout = QVBoxLayout(self)
-        title = QLabel('AI search planner · optional')
+        title = QLabel('Paste GPT’s reply and start')
         title.setObjectName('title')
         layout.addWidget(title)
-        hint = QLabel('1. Describe your search. 2. Generate a browser prompt or use OpenAI API. 3. Paste and validate JSON.\n4. Review the searches, then run the plan with your Explore extraction settings. AI never supplies business records.')
+        hint = QLabel('Already have a search plan? Paste it below and click Start searches. Your searches are checked and saved automatically.\nUses the extraction settings from Explore. You can stop the searches from the progress page.')
         hint.setWordWrap(True)
         layout.addWidget(hint)
+        self.response = QPlainTextEdit()
+        self.response.setPlaceholderText('Paste the complete JSON reply from GPT here…')
+        layout.addWidget(self.response, 1)
+        controls = QHBoxLayout()
+        self.start_button = QPushButton('Start searches')
+        self.start_button.setObjectName('primary')
+        self.start_button.clicked.connect(self.run_reviewed)
+        controls.addWidget(self.start_button, 1)
+        preview_button = QPushButton('Preview searches (optional)')
+        preview_button.clicked.connect(self.validate)
+        controls.addWidget(preview_button)
+        layout.addLayout(controls)
+        self.message = QLabel()
+        self.message.setWordWrap(True)
+        layout.addWidget(self.message)
+        self.preview = QPlainTextEdit()
+        self.preview.setReadOnly(True)
+        self.preview.setMaximumHeight(170)
+        self.preview.hide()
+        layout.addWidget(self.preview)
+        self.options_toggle = QPushButton('Prompt tools and saved plans')
+        self.options_toggle.setCheckable(True)
+        layout.addWidget(self.options_toggle)
+        self.options = QWidget()
+        options = QVBoxLayout(self.options)
+        options.setContentsMargins(0, 0, 0, 0)
+        options.addWidget(QLabel('Need a reply first? Describe your search, copy a prompt for your browser AI, or use the optional API.'))
         self.request = QPlainTextEdit()
-        self.request.setPlaceholderText('Example: Find dentists and bookshops in Example City. Split this into precise Maps searches.')
-        self.request.setMaximumHeight(110)
-        layout.addWidget(self.request)
+        self.request.setPlaceholderText('Optional: describe the businesses and locations you want. Not needed when pasting a reply.')
+        self.request.setMaximumHeight(85)
+        options.addWidget(self.request)
         buttons = QHBoxLayout()
         for title, callback in [('Copy browser prompt', self.copy_prompt), ('Open AI in browser', self.open_browser), ('Generate with OpenAI API (paid)', self.generate), ('Load MCP inbox', self.load_inbox)]:
             button = QPushButton(title)
@@ -108,23 +135,7 @@ class PlannerPage(QWidget):
             buttons.addWidget(button)
             if title.startswith('Generate'):
                 self.generate_button = button
-        layout.addLayout(buttons)
-        self.response = QPlainTextEdit()
-        self.response.setPlaceholderText('Paste the JSON plan returned by your browser AI, or write a plan manually. No business list import.')
-        layout.addWidget(self.response, 1)
-        self.preview = QPlainTextEdit()
-        self.preview.setReadOnly(True)
-        self.preview.setPlaceholderText('Validated searches and rationale appear here before you run anything.')
-        layout.addWidget(self.preview, 1)
-        controls = QHBoxLayout()
-        for title, callback in [('Validate and save response', self.validate), ('Run reviewed plan', self.run_reviewed)]:
-            button = QPushButton(title)
-            button.clicked.connect(callback)
-            controls.addWidget(button)
-        layout.addLayout(controls)
-        self.message = QLabel()
-        self.message.setWordWrap(True)
-        layout.addWidget(self.message)
+        options.addLayout(buttons)
         history_row = QHBoxLayout()
         self.saved = QComboBox()
         history_row.addWidget(self.saved, 1)
@@ -132,18 +143,21 @@ class PlannerPage(QWidget):
             button = QPushButton(title)
             button.clicked.connect(callback)
             history_row.addWidget(button)
-        layout.addLayout(history_row)
+        options.addLayout(history_row)
         review = QHBoxLayout()
         self.quality = QComboBox()
         self.quality.addItems(['Unrated', 'Good', 'Needs work'])
         self.notes = QLineEdit()
-        self.notes.setPlaceholderText('Was this search plan useful? Save your assessment here.')
+        self.notes.setPlaceholderText('Your assessment of this plan (optional)')
         save = QPushButton('Save plan assessment')
         save.clicked.connect(self.review)
         review.addWidget(self.quality)
         review.addWidget(self.notes, 1)
         review.addWidget(save)
-        layout.addLayout(review)
+        options.addLayout(review)
+        layout.addWidget(self.options)
+        self.options.hide()
+        self.options_toggle.toggled.connect(self.options.setVisible)
         self.reload()
 
     def copy_prompt(self):
@@ -164,27 +178,41 @@ class PlannerPage(QWidget):
         # clicked(bool) must not become the source label.
         source = source if isinstance(source, str) else 'Browser / manual'
         raw, text = self.response.toPlainText(), self.request.toPlainText()
+        if not raw.strip():
+            self.message.setText('Paste GPT’s JSON reply in the box above, then click Start searches.')
+            self.preview.hide()
+            self.plan_id = None
+            return None
         try:
             plan = validate_plan(raw)
         except ValueError as exc:
             self.history.save_plan(source, text, raw, None)
             self.message.setText(str(exc) + ' Response saved locally for review.')
             self.preview.clear()
+            self.preview.hide()
             self.plan_id = None
             self.reload()
             return None
         self.plan_id = self.history.save_plan(source, text, raw, plan)
         self.saved_response, self.saved_request = raw, text
         self.preview.setPlainText('\n'.join(f"{i}. {s['query'] or s['category'] + ' in ' + s['location']}" for i, s in enumerate(plan['searches'], 1)) + '\n\n' + plan['rationale'])
-        self.message.setText('Plan validated and saved. Review every search before running.')
+        self.preview.show()
+        self.message.setText(f"{len(plan['searches'])} searches ready. Click Start searches when you want to begin.")
         self.reload(self.plan_id)
         return plan
 
     def run_reviewed(self):
-        if not self.plan_id or self.response.toPlainText() != self.saved_response or self.request.toPlainText() != self.saved_request:
-            self.message.setText('Validate the current response and review the preview first.')
+        # Start is the user's execution action; validation/storage happen here.
+        if self.worker:
+            self.message.setText('Wait for the AI reply to finish, then click Start searches.')
             return
-        self.run_plan.emit(validate_plan(self.saved_response), self.plan_id)
+        if not self.plan_id or self.response.toPlainText() != self.saved_response or self.request.toPlainText() != self.saved_request:
+            plan = self.validate()
+            if plan is None:
+                return
+        else:
+            plan = validate_plan(self.saved_response)
+        self.run_plan.emit(plan, self.plan_id)
 
     def generate(self):
         if self.worker:
@@ -237,9 +265,10 @@ class PlannerPage(QWidget):
             self.response.setPlainText(row['response'])
             self.plan_id = None
             self.preview.clear()
+            self.preview.hide()
             self.quality.setCurrentText(row['quality'])
             self.notes.setText(row['notes'])
-            self.message.setText('Saved response loaded. Validate again before running.')
+            self.message.setText('Saved reply loaded. Click Start searches to run it, or preview it first.')
 
     def review(self):
         row = self.saved.currentData()
@@ -261,4 +290,4 @@ class PlannerPage(QWidget):
                 known.add((row['request'], row['response']))
                 count += 1
         self.reload()
-        self.message.setText(f'Loaded {count} new MCP plans. Select one in history, load it and validate before running.')
+        self.message.setText(f'Loaded {count} new MCP plans. Select one in history, load it and click Start searches.')

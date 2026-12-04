@@ -21,7 +21,7 @@ def save_search_plan(intention: str, plan_json: str) -> dict:
     plan = validate_plan(plan_json)
     key = inbox_history().save_plan('MCP', intention.strip(), plan_json, plan)
     return {'id': key, 'searches': len(plan['searches']), 'status': 'Awaiting user review in GUI',
-            'next_step': 'AI planner → Load MCP inbox → Load saved response → Validate and save response → Run reviewed plan'}
+            'next_step': 'AI planner → Prompt tools and saved plans → Load MCP inbox → Load saved response → Start searches'}
 
 
 def create_server():

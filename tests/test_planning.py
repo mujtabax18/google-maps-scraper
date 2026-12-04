@@ -35,6 +35,21 @@ class PlanningTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             browser_prompt(' ')
 
+    def test_browser_copy_formatting_preserves_string_escapes(self):
+        plan = {'searches': [{'category': 'Example "Cafe"', 'location': 'Example City', 'query': ''}],
+                'rationale': 'Quoted "text", backslash \\, and line break\nremain intact.'}
+        text = json.dumps(plan, indent=2)
+        for slash_count in (1, 3):
+            pasted = (chr(92) * slash_count + '\n').join(text.splitlines())
+            self.assertEqual(validate_plan(pasted), plan)
+            self.assertEqual(validate_plan('Here is your plan:\n```json\n' + pasted + '\n```\nDone.'), plan)
+        entities = text.replace('\n  ', '\n&#x20; ')
+        self.assertEqual(validate_plan(entities), plan)
+        # Do not repair arbitrary invalid JSON or add executable fields.
+        for raw in ('{"searches": [}', '{"command": "echo"}', text.replace('"Example City"', '"Example\nCity"')):
+            with self.assertRaises(ValueError):
+                validate_plan(raw)
+
     def test_openai_boundary_sends_only_intention_schema_and_transient_key(self):
         opener = MagicMock()
         response = opener.open.return_value.__enter__.return_value

@@ -39,8 +39,9 @@ its last recorded Running status; history is not a process monitor.
 AI input is parsed into a small data contract, never executable commands or extra
 scraper flags. API calls use an explicit button, an in-memory/environment key,
 background thread, timeout, `store: false` and no model tools. Browser copy/paste
-and hand-written JSON work without the API. Users review previews before running;
-Stop, crashes, nonzero exits, halts and incomplete jobs cancel the remaining queue.
+and hand-written JSON work without the API. The **Start searches** action validates/saves the current pasted reply and starts
+its queue; previewing is optional. Prompt tools and history are collapsed by
+default, and copy/paste line continuations outside JSON strings are accepted. Stop, crashes, nonzero exits, halts and incomplete jobs cancel the remaining queue.
 Settings otherwise remain the chosen Explore controls.
 
 The MCP server uses local stdio and offers only `plan_contract`,
@@ -112,3 +113,13 @@ server, so do not use the MCP connection until it is restored. Git reverts do no
 delete ignored runtime databases/inbox files or clear OS preferences. Keep your
 private history backups; no runtime records should be staged to make a rollback.
 Re-run the offline suite after any rollback. No push is needed.
+
+## Paste-and-start follow-up
+
+The owner subsequently requested a simpler flow after a GPT reply with trailing
+backslashes failed parsing. The follow-up commit “Simplify planner to paste and
+start searches” removes the mandatory preview/validation step, retains an optional
+preview and collapses prompt/history controls. It does not run searches merely
+because text was pasted, imported or generated: **Start searches** is still the
+explicit execution action. To undo only this follow-up, find its hash in
+`git log --oneline` and use `git revert <follow-up-hash>`; private history stays local.

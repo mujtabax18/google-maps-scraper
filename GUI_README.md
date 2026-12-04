@@ -145,17 +145,28 @@ AI converts your intentions into JSON searches. It does not scrape Maps, invent
 business records, choose executable commands or replace the scraper. The app works
 without AI, an OpenAI account, or the optional MCP dependencies.
 
+Already have a JSON search reply from GPT? Open **AI planner**, paste it in the
+large box and click **Start searches**. That single click validates the reply,
+saves it to private local history and starts the search queue. No original prompt
+or separate validation step is required. **Preview searches (optional)** remains
+available if you want to check the searches and rationale first.
+
+The app accepts JSON code fences (including a single fenced reply with surrounding
+explanation), extra backslashes at the ends of lines outside JSON strings, and
+copied whitespace entities outside strings. Escaped quotes/backslashes inside
+values are preserved. Arbitrary broken JSON is still rejected with a line/column
+hint; no searches start when validation fails.
+
 For browser planning without an API key:
 
-1. On **AI planner**, describe the businesses and locations you want.
-2. Choose **Copy browser prompt**. Open your preferred AI website with **Open AI
-   in browser**, then paste the prompt yourself. Settings defaults to ChatGPT.
-3. Ask the browser AI for the JSON response, then paste it back into the app.
-   Use **Validate and save response**. Replies wrapped in a JSON code fence work.
-4. Read the preview and rationale. Check your extraction settings on Explore.
-5. Choose **Run reviewed plan**. Searches run sequentially as separate batches,
-   linked to the saved plan. Stop cancels the remaining queue and cooperatively
-   stops the current search. Failures/halts also cancel the remaining queue.
+1. Expand **Prompt tools and saved plans** and describe what you want.
+2. Choose **Copy browser prompt**, then **Open AI in browser**. Paste the prompt
+   yourself and copy the AI's JSON reply.
+3. Paste the reply into the main box and click **Start searches**.
+
+Searches run sequentially as separate batches, linked to the saved plan, using
+Explore's extraction settings. Stop cancels the remaining queue and cooperatively
+stops the current search. Failures/halts also cancel the remaining queue.
 
 You can use a browser service's available free tier; its account rules and usage
 limits still apply. Copying a prompt does not send it anywhere automatically.
@@ -190,8 +201,8 @@ or changing databases waits for the planning request to finish.
 Browser/manual replies (including invalid replies), API planning replies and API
 error summaries are kept in the private sidecar, alongside the original intention,
 validated plan, UTC timestamp, source and your Good / Needs work rating and notes.
-Use the plan-history controls to reload a response; validate it again before
-running. Do not put secrets in your prompt or pasted replies: that text is saved
+Expand **Prompt tools and saved plans** to reload a saved response or assess it;
+click **Start searches** to validate and run the loaded reply automatically. Do not put secrets in your prompt or pasted replies: that text is saved
 locally. Batch records link to plans, while scraped details stay in the original
 scraper database. There is no automatic AI judgment of business quality; assessments
 are yours to make after inspecting results.
@@ -232,8 +243,8 @@ Ask the host AI: “Use plan_contract to prepare searches for dentists and books
 in Example City, check_search_plan to validate the JSON, then save_search_plan
 with my original intention.” Each tool name is exposed exactly as shown. The save
 tool returns an inbox identifier; it does not begin extraction. In **AI planner**,
-choose **Load MCP inbox**, select the imported response, **Load saved response**,
-then **Validate and save response**. Review it and choose **Run reviewed plan**.
+expand **Prompt tools and saved plans**, choose **Load MCP inbox**, select the
+imported response and **Load saved response**, then click **Start searches**.
 Repeated inbox loads do not duplicate identical intention/response pairs.
 
 The inbox is `maps-explorer/planner-inbox.sqlite3` under `$XDG_DATA_HOME` (or

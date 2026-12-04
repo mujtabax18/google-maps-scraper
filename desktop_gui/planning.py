@@ -1,6 +1,7 @@
 """Optional AI translates intentions into a restricted search plan, never commands."""
 import json
 import os
+import re
 from urllib import request, error
 
 PLAN_SCHEMA = {
@@ -28,17 +29,61 @@ def browser_prompt(text):
     return INSTRUCTIONS + '\n\nUser request:\n' + text.strip()
 
 
+def clean_pasted_json(text):
+    """Remove copy/paste line continuations only outside JSON strings.
+
+    Keep escapes inside values intact, including quoted text and backslashes.
+    This accepts the extra trailing slashes sometimes copied with browser replies.
+    """
+    result, quoted, escaped, i = [], False, False, 0
+    while i < len(text):
+        char = text[i]
+        if quoted:
+            result.append(char)
+            if escaped:
+                escaped = False
+            elif char == chr(92):
+                escaped = True
+            elif char == '"':
+                quoted = False
+            i += 1
+            continue
+        if char == '"':
+            quoted = True
+        elif char == chr(92):
+            end = i
+            while end < len(text) and text[end] == chr(92):
+                end += 1
+            tail = end
+            while tail < len(text) and text[tail] in ' \t':
+                tail += 1
+            if tail == len(text) or text[tail] in '\r\n':
+                i = end
+                continue
+        elif text.startswith('&#x20;', i) or text.startswith('&nbsp;', i):
+            result.append(' ')
+            i += 6
+            continue
+        result.append(char)
+        i += 1
+    return ''.join(result)
+
+
 def validate_plan(raw):
     if isinstance(raw, str):
         if len(raw) > 100_000:
             raise ValueError('Plan is too large (maximum 100,000 characters).')
         text = raw.strip()
-        if text.startswith('```') and text.endswith('```'):
-            text = text.split('\n', 1)[-1].rsplit('```', 1)[0].strip()
+        fences = re.findall(r'```(?:json)?[ \t]*\r?\n(.*?)```', text, re.DOTALL | re.IGNORECASE)
+        if len(fences) == 1:
+            text = fences[0].strip()
+        text = clean_pasted_json(text)
         try:
             raw = json.loads(text)
-        except (ValueError, RecursionError):
-            raise ValueError('Paste a JSON search plan, not a list of business results.') from None
+        except json.JSONDecodeError as exc:
+            raise ValueError(f'Could not read the reply near line {exc.lineno}, column {exc.colno}. Paste the complete JSON reply from GPT, including its opening and closing braces.') from None
+        except RecursionError:
+            raise ValueError('The pasted reply is too deeply nested. Paste a search plan with searches and rationale.') from None
     if not isinstance(raw, dict) or set(raw) != {'searches', 'rationale'}:
         raise ValueError('Plan must contain only searches and rationale.')
     if not isinstance(raw['rationale'], str) or len(raw['rationale']) > 5000:

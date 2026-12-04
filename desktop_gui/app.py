@@ -677,6 +677,7 @@ class Window(QMainWindow):
 
     def set_running(self, running):
         self.start.setEnabled(not running)
+        self.planner.start_button.setEnabled(not running)
         self.stop.setEnabled(running)
         self.dashboard_stop.setEnabled(running)
         self.form_box.setEnabled(not running)
