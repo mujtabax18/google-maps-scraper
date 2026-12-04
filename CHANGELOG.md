@@ -56,3 +56,10 @@ See [docs/AI_DEVELOPMENT_LOG.md](docs/AI_DEVELOPMENT_LOG.md) for validation evid
   minimal GitHub runners, including offscreen tests.
 - Disabled matrix fail-fast so Python 3.11 and 3.13 report their results independently.
 - Documented the shared-library requirement in GUI troubleshooting.
+
+## Dashboard additions, part 1 — 2026-12-04
+
+- Kept the existing workflow on Explore and added Extraction / batches with live
+  discovery notifications, job progress, cooperative stop and persistent batch history.
+- Added batch/date-time filtering, new/existing counts and user result assessments.
+- Kept core scraper files, manual refresh, category semantics and themes intact.

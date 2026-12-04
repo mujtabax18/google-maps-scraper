@@ -281,6 +281,82 @@ runpy.run_module('desktop_gui.runner', run_name='__main__')
                 process.kill()
                 process.communicate()
 
+    def test_batch_membership_dates_reviews_and_reopen(self):
+        from desktop_gui.history import History
+        window = Window(self.path)
+        try:
+            self.wait_for(lambda: window.loader is None)
+            history = window.dashboard.history
+            key = history.start('Fictional clinics')
+            records = [{'cid': '100', 'name': 'Alpha Clinic', 'is_new': True},
+                       {'cid': '200', 'name': 'Beta Cafe', 'is_new': False}]
+            history.found(key, records, 'Fictional clinics')
+            history.found(key, records, 'Repeated page')
+            history.finish(key, 'Stopped')
+            self.assertEqual(history.rows()[0]['found'], 2)
+            self.assertEqual(history.rows()[0]['new'], 1)
+            self.assertEqual(History(self.path).cids(key), {'100', '200'})
+            window.filter_batch(key)
+            self.assertEqual(window.proxies[0].rowCount(), 2)
+            self.assertEqual(window.proxies[1].rowCount(), 1)
+            window.filter_batch('empty-batch')
+            self.assertEqual(window.proxies[0].rowCount(), 0)
+            self.assertEqual(window.proxies[1].rowCount(), 0)
+            window.filter_batch(None)
+            businesses, reviews = read_data(self.path)
+            businesses[0]['added'] = '2026-12-04T13:00:00+01:00'
+            reviews[0]['added'] = '2026-12-04T12:01:00Z'
+            window.accept_data(businesses, reviews)
+            window.added_since.setText('2026-12-04 12:00')
+            window.added_until.setText('2026-12-04 12:05')
+            self.assertEqual(window.proxies[0].rowCount(), 1)
+            self.assertEqual(window.proxies[1].rowCount(), 1)
+        finally:
+            window.close()
+
+    def test_progress_handles_split_notifications_without_reloading(self):
+        from desktop_gui.telemetry import PREFIX
+        window = Window(self.path)
+        try:
+            self.wait_for(lambda: window.loader is None)
+            window.dashboard.begin('Example search')
+            event = PREFIX + json.dumps({'type': 'found', 'query': 'Example search',
+                'records': [{'cid': 'new-id', 'name': 'Example New Clinic', 'is_new': True}]}) + '\n'
+            with patch.object(window.process, 'readAllStandardOutput', side_effect=[event[:25].encode(), event[25:].encode()]), patch.object(window, 'load_data') as load:
+                window.read_logs()
+                self.assertNotIn('Example New Clinic', window.dashboard.found.toPlainText())
+                window.read_logs()
+                self.assertIn('Example New Clinic', window.dashboard.found.toPlainText())
+                window.dashboard.accept_event({'type': 'jobs', 'total': 3})
+                window.dashboard.accept_event({'type': 'checkpoint', 'query': 'one', 'status': 'done'})
+                self.assertEqual(window.dashboard.progress.value(), 1)
+                self.assertEqual(window.dashboard.progress.maximum(), 3)
+                window.dashboard.finish('Stopped')
+                load.assert_not_called()
+            self.assertEqual(len(window.models[0].rows), 3)
+            self.assertEqual(window.dashboard.history.rows()[0]['status'], 'Stopped')
+        finally:
+            window.close()
+
+    def test_telemetry_preserves_database_results(self):
+        from desktop_gui.telemetry import notifications, PREFIX
+        from google_maps_scraper.models import Business
+        import io
+        from contextlib import redirect_stdout
+        db = Database(self.path)
+        output = io.StringIO()
+        try:
+            with redirect_stdout(output), notifications():
+                records = [Business(cid='100', name='Alpha Clinic'), Business(cid='400', name='Example New Clinic')]
+                self.assertEqual(db.add_businesses(records, 'Example search'), ['400'])
+                db.record_search('Example search', 'done', 2)
+            events = [json.loads(line[len(PREFIX):]) for line in output.getvalue().splitlines()]
+            self.assertEqual([r['is_new'] for r in events[0]['records']], [False, True])
+            self.assertEqual(events[1]['status'], 'done')
+            self.assertEqual(len(read_data(self.path)[0]), 4)
+        finally:
+            db.close()
+
     def test_maps_link_uses_exact_identity(self):
         self.assertEqual(maps_url({'cid': '123'}), 'https://maps.google.com/?cid=123')
         self.assertIn('query_place_id=ChIJ123', maps_url({'name': 'Cafe & Co', 'place_id': 'ChIJ123'}))

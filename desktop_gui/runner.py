@@ -4,6 +4,7 @@ import sys
 import threading
 
 from google_maps_scraper.cli import main
+from desktop_gui.telemetry import notifications
 
 
 def listen() -> None:
@@ -15,4 +16,5 @@ def listen() -> None:
 
 if __name__ == '__main__':
     threading.Thread(target=listen, daemon=True).start()
-    raise SystemExit(main())
+    with notifications():
+        raise SystemExit(main())

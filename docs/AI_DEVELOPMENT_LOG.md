@@ -172,3 +172,28 @@ deployed model identifier remains unavailable. The owner directed this change.
   14-test suite was not rerun for this configuration/documentation-only change.
 - Personal data, runtime databases, credentials, the original scraper implementation,
   screenshots, and the original MIT license were not changed or added to the commit.
+
+## 2026-12-04 — Dashboard additions, part 1 (local only)
+
+**Direction:** Owner requested incremental, reversible local commits, no push,
+existing behavior preserved, batch/date-time history and visible extraction progress.
+**AI:** OpenAI Codex, session identified as GPT-6-based; exact deployed identifier
+unavailable. Human requirements and generated implementation are separate roles.
+
+- Added private GUI sidecar history, UTC filters and a dedicated extraction page.
+  GUI child-process wrappers emit committed discovery/checkpoint notifications;
+  original scraper files and CLI entry points remain untouched. No polling or
+  automatic dataset reload was introduced. Batch membership includes re-encounters.
+- Files: desktop_gui/{app,runner,history,telemetry,dashboard,timefilter}.py,
+  tests/test_desktop_gui.py, scripts/capture_screenshots.py, theme/batch PNGs,
+  GUI_README.md, CHANGELOG.md and this log.
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`: 17 tests
+  passed, including batch isolation, UTC bounds, deduplication, chunked notifications
+  and unchanged database results through telemetry. An initial test run exposed
+  a QWidget event-name collision; renamed the notification method and reran.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: generated
+  Explore/batch screenshots in both themes with temporary fictional data; inspected
+  all four. No user database, scraped data or credentials used in screenshots.
+- Limits: offline Linux checks only; no live extraction, browser launch or other
+  platform verification. History starts with new GUI runs and is not a full
+  result snapshot. Job completion does not imply exhaustive Maps coverage.

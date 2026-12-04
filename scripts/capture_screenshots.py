@@ -87,6 +87,13 @@ def main():
         window.category.setText('Dentists')
         window.location.setText('Example City')
         window.tables[0].selectRow(0)
+        window.dashboard.begin('Dentists in Example City')
+        window.dashboard.accept_event({'type': 'jobs', 'total': 4})
+        window.dashboard.accept_event({'type': 'found', 'query': 'Dentists in Example City', 'records': [
+            {'cid': 'demo-1', 'name': 'Example Dental Studio', 'is_new': True},
+            {'cid': 'demo-2', 'name': 'Demo Family Dentistry', 'is_new': False}]})
+        window.dashboard.accept_event({'type': 'checkpoint', 'query': 'Example cell', 'status': 'done'})
+        window.dashboard.finish('Stopped')
         for theme in ('Light', 'Dark'):
             window.theme_choice.blockSignals(True)
             window.theme_choice.setCurrentText(theme)
@@ -97,6 +104,12 @@ def main():
             if not window.grab().save(str(output)):
                 raise RuntimeError(f'Could not save {output.name}')
             print(f'Captured {output.relative_to(ROOT)} with fictional data.')
+            window.pages_nav.setCurrentIndex(1)
+            app.processEvents()
+            output = destination / f'{theme.lower()}-batches.png'
+            if not window.grab().save(str(output)):
+                raise RuntimeError('Could not capture batches')
+            window.pages_nav.setCurrentIndex(0)
         window.close()
     return 0
 

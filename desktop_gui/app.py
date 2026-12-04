@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html
+import json
 import sys
 from collections import Counter
 from pathlib import Path
@@ -17,6 +18,9 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget, QAbstractItemView,
 )
 
+from .dashboard import Dashboard
+from .telemetry import PREFIX
+from .timefilter import parse_time
 from .browser import open_in_default_browser
 from .themes import palette_for, stylesheet_for
 from .data import BUSINESS_FIELDS, REVIEW_FIELDS, export_rows, maps_url, read_data
@@ -75,6 +79,8 @@ class FilterModel(QSortFilterProxyModel):
         self.text, self.minimum, self.contact, self.status = '', 0, 'Any contact', 'Any status'
         self.category = ''
         self.place_cids = None
+        self.business_cids = None
+        self.since = self.until = None
         self.setSortRole(ROLE)
         self.setSortCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
 
@@ -88,6 +94,15 @@ class FilterModel(QSortFilterProxyModel):
 
     def filterAcceptsRow(self, row, parent):
         record = self.sourceModel().rows[row]
+        if self.business_cids is not None and record.get('cid') not in self.business_cids:
+            return False
+        if self.since or self.until:
+            try:
+                added = parse_time(record.get('added'))
+            except ValueError:
+                return False
+            if not added or (self.since and added < self.since) or (self.until and added > self.until):
+                return False
         if self.category and self.category not in category_names(record):
             return False
         if self.place_cids is not None and record.get('place_cid') not in self.place_cids:
@@ -131,6 +146,7 @@ class Window(QMainWindow):
         self.halted = False
         self.stopping = False
         self.output_tail = ''
+        self.event_buffer = ''
         self.process = QProcess(self)
         self.process.setWorkingDirectory(str(ROOT))
         self.process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
@@ -157,8 +173,17 @@ class Window(QMainWindow):
         subtitle = QLabel('Find businesses. Explore the details. Export what matters.')
         subtitle.setObjectName('subtitle')
         outer.addWidget(subtitle)
+        self.pages_nav = QTabWidget()
+        outer.addWidget(self.pages_nav, 1)
+        explore = QWidget()
+        explore_layout = QVBoxLayout(explore)
         split = QSplitter()
-        outer.addWidget(split, 1)
+        explore_layout.addWidget(split)
+        self.pages_nav.addTab(explore, 'Explore')
+        self.dashboard = Dashboard(self.db_path)
+        self.dashboard.batch_selected.connect(self.filter_batch)
+        self.pages_nav.addTab(self.dashboard, 'Extraction / batches')
+        self.batch_id = None
         sidebar = QWidget()
         sidebar.setObjectName('sidebar')
         side = QVBoxLayout(sidebar)
@@ -214,6 +239,10 @@ class Window(QMainWindow):
         self.stop.clicked.connect(self.stop_run)
         side.addWidget(self.start)
         side.addWidget(self.stop)
+        self.dashboard_stop = QPushButton('Stop and save progress')
+        self.dashboard_stop.setEnabled(False)
+        self.dashboard_stop.clicked.connect(self.stop_run)
+        self.dashboard.layout().insertWidget(3, self.dashboard_stop)
         side.addStretch()
         scroll = QScrollArea()
         scroll.setObjectName('sidebarScroll')
@@ -265,6 +294,17 @@ class Window(QMainWindow):
         self.category_filter.setToolTip('All categories in the selected database, with business counts. Type a category name while the menu is open to jump to it.')
         categories_row.addWidget(self.category_filter, 1)
         body.addLayout(categories_row)
+        dates = QHBoxLayout()
+        self.added_since, self.added_until = QLineEdit(), QLineEdit()
+        self.added_since.setPlaceholderText('Added from UTC: YYYY-MM-DD HH:MM')
+        self.added_until.setPlaceholderText('Added until UTC: YYYY-MM-DD HH:MM')
+        for field in (self.added_since, self.added_until):
+            dates.addWidget(field)
+            field.textChanged.connect(self.apply_filters)
+        body.addLayout(dates)
+        self.batch_label = QLabel('All batches · date filters use first discovery time; blank = any date')
+        self.batch_label.setWordWrap(True)
+        body.addWidget(self.batch_label)
         self.stats = QLabel('')
         self.stats.setObjectName('summary')
         body.addWidget(self.stats)
@@ -429,13 +469,31 @@ class Window(QMainWindow):
         self.category_filter.setCurrentIndex(max(0, position))
         self.category_filter.blockSignals(False)
 
+    def filter_batch(self, key):
+        self.batch_id = key
+        self.batch_label.setText('Selected batch · use Refresh all to load saved records' if key else 'All batches')
+        self.apply_filters()
+        self.pages_nav.setCurrentIndex(0)
+
     def apply_filters(self, *_):
+        try:
+            since, until = parse_time(self.added_since.text()), parse_time(self.added_until.text())
+            if since and until and since > until:
+                raise ValueError('From must be before Until.')
+        except ValueError as exc:
+            self.statusBar().showMessage(str(exc))
+            return
+        batch_cids = self.dashboard.history.cids(self.batch_id) if self.batch_id else None
+        self.proxies[0].business_cids = batch_cids
+        self.proxies[0].since, self.proxies[0].until = since, until
         category = self.category_filter.currentData() or ''
         self.proxies[0].category = category
         self.proxies[1].place_cids = {
             record.get('cid') for record in self.models[0].rows
-            if category in category_names(record)
-        } if category else None
+            if (not category or category in category_names(record))
+            and (batch_cids is None or record.get('cid') in batch_cids)
+        } if category or batch_cids is not None else None
+        self.proxies[1].since, self.proxies[1].until = since, until
         for index, proxy in enumerate(self.proxies):
             proxy.text = self.search.text().strip().casefold()
             proxy.minimum = self.rating.value()
@@ -454,6 +512,10 @@ class Window(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(self, 'Open scraper database', str(self.db_path.parent), 'SQLite databases (*.sqlite3 *.sqlite *.db);;All files (*)')
         if path:
             self.db_path = Path(path).resolve()
+            from .history import History
+            self.dashboard.history = History(self.db_path)
+            self.dashboard.reload()
+            self.batch_id = None
             self.current = None
             self._details_key = None
             self._details_html = None
@@ -573,7 +635,10 @@ class Window(QMainWindow):
             QMessageBox.information(self, 'Search details needed', str(exc))
             return
         self.halted = self.stopping = False
-        self.output_tail = ''
+        self.output_tail = self.event_buffer = ''
+        search = self.query.text().strip() or f'{self.category.text().strip()} in {self.location.text().strip()}'
+        self.dashboard.begin(search)
+        self.pages_nav.setCurrentIndex(1)
         self.set_running(True)
         self.logs.appendPlainText('\nStarting extraction. Existing data and resume state are retained.\n')
         self.statusBar().showMessage('Extraction running · use Refresh selected or Refresh all to load saved results')
@@ -582,6 +647,7 @@ class Window(QMainWindow):
     def set_running(self, running):
         self.start.setEnabled(not running)
         self.stop.setEnabled(running)
+        self.dashboard_stop.setEnabled(running)
         self.form_box.setEnabled(not running)
         self.open_db.setEnabled(not running and self.loader is None)
 
@@ -590,6 +656,7 @@ class Window(QMainWindow):
             self.stopping = True
             self.process.write(b'stop\n')
             self.stop.setEnabled(False)
+            self.dashboard_stop.setEnabled(False)
             self.statusBar().showMessage('Stopping · waiting for the current requests to finish and save')
 
     def read_logs(self):
@@ -598,6 +665,14 @@ class Window(QMainWindow):
         self.logs.insertPlainText(text)
         self.output_tail = (self.output_tail + text)[-4096:]
         self.halted = self.halted or 'HALTING RUN:' in self.output_tail
+        self.event_buffer += text
+        while '\n' in self.event_buffer:
+            line, self.event_buffer = self.event_buffer.split('\n', 1)
+            if line.startswith(PREFIX):
+                try:
+                    self.dashboard.accept_event(json.loads(line[len(PREFIX):]))
+                except (ValueError, KeyError, TypeError) as exc:
+                    self.statusBar().showMessage('Could not read extraction notification: ' + str(exc))
 
     def finished(self, code, exit_status):
         self.read_logs()
@@ -607,11 +682,17 @@ class Window(QMainWindow):
             message = 'Extraction halted · see Activity for the reason; saved progress can be resumed'
         elif code and not (self.stopping and code == 130):
             message = f'Extraction exited with code {code} · see Activity for details'
+        if exit_status == QProcess.ExitStatus.CrashExit and not self.stopping:
+            message = 'Extraction process crashed · see Activity'
+        if self.dashboard.active:
+            self.dashboard.finish(message)
         self.statusBar().showMessage(message + ' · use Refresh all to load saved results')
 
     def process_error(self, error):
         if error == QProcess.ProcessError.FailedToStart:
             self.set_running(False)
+            if self.dashboard.active:
+                self.dashboard.finish('Failed to start')
             self.statusBar().showMessage('Could not start scraper: ' + self.process.errorString())
 
     def closeEvent(self, event):

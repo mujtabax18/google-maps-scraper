@@ -110,3 +110,31 @@ The checks use temporary databases and exercise sorting, filters, exports,
 read-only loading, original CLI invocation, and the stop protocol. They do not
 scrape Google or require live network access. A headless Qt window was also
 checked against the existing database.
+
+## Extraction overview and batch history
+
+**Explore** keeps the original search, tables and details. **Extraction / batches**
+shows job completion and listing notifications as the child process saves pages.
+The progress bar measures completed search jobs, not a percentage of all possible
+Google listings. Details/email/review enrichment can continue after discovery.
+Before the engine has planned its jobs, the bar is indeterminate.
+
+Each GUI extraction creates a dated batch with its query, status and unique new /
+already-saved listing counts. Select a batch and choose **Show selected batch in
+Explore**, then manually **Refresh all** if needed. Category filters and filtered
+exports respect that batch; associated reviews follow its businesses. Results
+retain the scraper's first discovery timestamp, even when encountered again.
+
+Batch search and UTC start-date/time filters are on the history page. Explore has
+separate **Added from / until** UTC filters for first-discovery timestamps (review
+rows use their own stored added timestamp). Enter ISO dates/times; bounds are
+inclusive, a date alone means midnight, and blank means unrestricted. Unknown
+record dates are excluded when a date bound is set. Choose **Show all batches in
+Explore** to clear the batch restriction. Rate a batch Good / Needs work and save
+notes to assess your results later.
+
+History is private local state in `<database>.explorer.sqlite3` beside each scraper
+database. It records GUI runs from this version onward; it cannot reconstruct
+previous runs or CLI-only run membership. It stores listing identities and names,
+not a second full copy of scraped details. Back it up with your database; do not
+commit it. The original scraper database is still read-only when browsing.
