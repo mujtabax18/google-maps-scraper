@@ -132,3 +132,19 @@ model identifier unavailable; this continues the owner's authorized publication 
   https://github.com/mujtabax18/google-maps-scraper/actions/runs/47296446168
 - The correction changes CI configuration and documentation only; the 14 local
   tests had already passed, and runtime source files remain unchanged.
+
+
+### Confirmed remote verification
+
+The corrected workflow at commit `2bebbcc` completed successfully:
+https://github.com/mujtabax18/google-maps-scraper/actions/runs/47296661776
+
+- Python **3.11**: all **14 tests passed** in 1.576 seconds.
+- Python **3.13**: all **14 tests passed** in 1.032 seconds.
+- Both jobs installed the GUI dependencies and ran on GitHub-hosted Linux.
+- These are offline tests; they do not establish live extraction availability,
+  actual browser launching, or Windows/macOS compatibility.
+
+Updated README.md with a CI badge and this verified result. This final documentation
+update introduces no runtime changes. The original source and MIT license remain
+unchanged, and the only screenshots published are the reviewed fictional-data images.

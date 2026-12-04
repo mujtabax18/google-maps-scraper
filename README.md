@@ -1,5 +1,7 @@
 # Maps Explorer — Google Maps Scraper with a Desktop GUI
 
+[![Desktop GUI tests](https://github.com/mujtabax18/google-maps-scraper/actions/workflows/gui-tests.yml/badge.svg)](https://github.com/mujtabax18/google-maps-scraper/actions/workflows/gui-tests.yml)
+
 A desktop interface for exploring, filtering, and exporting business data collected
 by [Sonagara Vasram's Google Maps Scraper](https://github.com/sonagara-vashram/google-maps-scraper).
 This fork adds a PySide6 interface while preserving the original scraper and command-line workflow.
@@ -151,8 +153,9 @@ python -m unittest discover -s tests -v
 ```
 
 The tests use temporary synthetic databases and do not scrape Google or open a real
-browser. This release was checked on Linux with Python 3.14; the included CI matrix
-targets Python 3.11 and 3.13. CI results are separate from local verification. Windows
+browser. This release was checked locally on Linux with Python 3.14. The same 14 tests
+also passed on GitHub-hosted Linux runners with Python 3.11 and 3.13
+([verified CI run](https://github.com/mujtabax18/google-maps-scraper/actions/runs/47296661776)). Windows
 and macOS launch instructions are provided but have not been validated on those systems.
 
 To regenerate the screenshots:
