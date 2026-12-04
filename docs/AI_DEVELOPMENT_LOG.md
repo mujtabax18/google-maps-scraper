@@ -1,0 +1,111 @@
+# AI-assisted development record
+
+This record distinguishes confirmed implementation work, human direction, and
+verification limits. Dates use Asia/Karachi. Future agents must append accurate
+entries and follow [AGENTS.md](../AGENTS.md).
+
+## 2026-12-03 to 2026-12-04 — Desktop implementation and revisions
+
+**Human role:** The repository owner requested and directed the GUI and subsequent
+revisions. The owner did not manually write the generated implementation.
+
+**AI tool:** OpenAI Codex, identified by its session instructions as based on GPT-6.
+The exact deployed model identifier was not exposed. No more specific model version
+is claimed. No independent human implementation review or security audit is claimed.
+
+**Upstream baseline:** `sonagara-vashram/google-maps-scraper`, commit `53db41b`.
+The original scraper modules, CLI entry points, license, and base dependency files
+were preserved.
+
+### Implemented behavior
+
+- A separate `desktop_gui` frontend runs the original CLI through a child-process
+  runner. The stop protocol requests cooperative interruption rather than replacing
+  the original engine.
+- A read-only SQLite adapter exposes stored business details and reviews. The GUI
+  provides sorting, combined filters, CSV/JSON exports, and clipboard copying.
+- System/light/dark themes use complete Qt palettes and consistent widget styling.
+- At the owner's request, the initial embedded browser was removed. All web links
+  use the OS browser; Linux uses the registered GIO MIME handler, with xdg-open as
+  a fallback when GIO is missing. Browser-dispatch tests use mocks.
+- Category discovery lists all individual categories and business counts. Matching
+  is exact and case-insensitive; the category also filters associated reviews.
+- A reproduced details-view regression showed that repeated HTML replacement reset
+  scrolling and text selection. Unchanged details now skip replacement, changed
+  details preserve scroll position, and active text selections defer replacement.
+- At the owner's request, periodic refresh and completion-time reload were removed.
+  Refresh selected reloads only the displayed business and its reviews; Refresh all
+  reloads the database view. Neither action starts another scrape.
+
+### Final local checks for the implementation
+
+- `QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests -v`:
+  **14 tests passed** before release-documentation preparation.
+- Tests cover filters, numeric sorting, exact/multiple categories, scoped/manual
+  refresh, scroll/selection and clipboard stability, CSV/JSON exports, read-only
+  database access, CLI child-process invocation, cooperative stopping, and OS-browser
+  dispatch decisions.
+- Tests use temporary synthetic data and do not validate live Google responses,
+  launch a real external browser, or establish Windows/macOS support.
+
+## 2026-12-04 — Public fork preparation
+
+**User instruction:** Fork the original project into the owner's GitHub account,
+publish the GUI without personal data, provide professional documentation and
+screenshots, preserve upstream license/attribution, disclose AI involvement, and
+provide tracking instructions for future agents.
+
+**AI identity:** Same qualified Codex/GPT-6 identification as above. Human direction
+is credited separately from the generated implementation.
+
+### Prepared artifacts
+
+- Rewrote README.md with a separate everyday-user quick start, operating-system
+  setup instructions, feature/control table, limitations, and developer guidance.
+- Retained the original README unchanged in `docs/UPSTREAM_README.md` and preserved
+  the original LICENSE verbatim.
+- Added ATTRIBUTION.md, THIRD_PARTY_NOTICES.md, CONTRIBUTING.md, CHANGELOG.md, and
+  AGENTS.md. Updated the detailed GUI guide to match the final controls.
+- Added a screenshot script that creates a temporary fictional database, captures
+  the actual light and dark GUI, masks its temporary path with a demonstration
+  label, and does not save appearance preferences. No user database is opened.
+- Broadened ignore rules for SQLite databases, CSV/JSON/spreadsheet exports,
+  credentials, logs, environment files, and local agent configuration.
+- Added a read-only-permission GitHub Actions workflow for Python 3.11 and 3.13.
+  Official checkout v7.0.1 and setup-python v7.1.0 releases were resolved through the
+  GitHub API and pinned to their immutable commit SHAs.
+- Corrected a test harness warning by mocking log reading when simulating process
+  completion without an actual child process. This does not change runtime behavior.
+
+### Verification and publication boundary
+
+- `QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screenshots.py`:
+  captured both screenshots successfully; both were visually inspected.
+- All 14 offline tests passed after screenshot/documentation preparation, with
+  a final release audit recorded below before publication.
+- Public screenshots contain only example.com addresses, reserved demonstration
+  phone numbers, fictional businesses, and an explicit demonstration-data label.
+- Commit staging uses an explicit source/documentation file list. Runtime databases,
+  user records, proxies, virtual environments, credentials, and identifying local
+  paths are excluded from the additions. Upstream Git history is preserved.
+- Local environment: Linux, Python 3.14, PySide6 6.12.1. The CI matrix is configured
+  separately; local success is not evidence that remote CI has already run.
+- No live extraction or independent security audit was performed for this release.
+
+### Final local release audit
+
+- Re-ran the complete offline suite: **14 tests passed** in 2.976 seconds.
+- Byte comparison confirmed that LICENSE and the preserved upstream README match
+  their original Git blobs. No original scraper source/configuration/dependency
+  files are staged as modifications.
+- Checked every one of the **29 staged files** for runtime-data extensions, local
+  configuration directories, identifying home-directory paths, common token/private
+  key patterns, and non-example email addresses in the additions; no matches remained.
+- Both staged PNGs contain no text, EXIF, or other textual metadata chunks. Their
+  visible fictional records were reviewed separately.
+- Verified local Markdown link targets and compiled the GUI, test, and screenshot
+  Python sources successfully. `git diff --cached --check` passed.
+- Publication target: `mujtabax18/google-maps-scraper`, a fork of the credited
+  upstream repository. Git author identity uses the owner's public GitHub login
+  and GitHub no-reply address, rather than a private email. The contribution
+  disclosure above defines the human and AI roles.

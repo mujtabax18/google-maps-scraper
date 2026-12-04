@@ -1,0 +1,109 @@
+# Maps Explorer desktop GUI
+
+The desktop app is an optional frontend. All original scraper modules, CLI commands,
+configuration, and data files are preserved.
+
+## Launch
+
+From the project directory:
+
+```bash
+python -m pip install -r requirements-gui.txt
+python gui.py
+```
+
+After activating a virtual environment, use `python gui.py` on any platform.
+For step-by-step Windows and Linux/macOS setup, see the [quick start](README.md#quick-start-for-everyday-users).
+
+Python 3.11+ and a desktop session are required. PySide6 Essentials supplies the widgets. No Google Maps API key, paid API, or browser driver is needed.
+The original CLI still works with just `requirements.txt`.
+
+## Appearance
+
+Use the **Appearance** menu at the top right to choose **Light**, **Dark**, or
+**System**. The app remembers your choice between launches. System follows your
+operating system's color preference, including changes while the app is open.
+The theme covers the desktop controls, tables, details, menus, and Qt dialogs.
+
+## Extract and explore
+
+1. Enter a **category and location**, or enter a **free search** instead.
+2. Keep full details and email extraction enabled to collect the rich fields.
+   Enable reviews for review text and owner replies when Google provides them.
+3. For broader coverage, enable **Wider coverage** with a category and location.
+   Grid cell size and optional radius control the searched area. Free search
+   cannot be combined with grid coverage.
+4. Click **Start extraction**. Use **Refresh selected** to reload one business and
+   its reviews, or **Refresh all** to reload all saved businesses, reviews, and
+   categories. There is no automatic refresh, including when extraction finishes.
+   Check **Activity** for progress, errors, rate limits, or a halted run.
+5. Use **Stop and save progress**, then wait for requests to finish. The same
+   search resumes unfinished jobs on the next run. Enable **Revisit completed
+   searches** to run jobs the scraper already completed.
+
+The app initially reads the existing `state.sqlite3`. **Open database** lets you
+choose another scraper database. Browsing uses a read-only connection; only the
+original scraper writes data during extraction. Automatic scraper CSV outputs
+are written beside the selected database as `businesses.csv` and `reviews.csv`.
+
+The **Categories** dropdown lists every individual business category in the database,
+alphabetically, with the number of businesses in each. Select one to filter the
+businesses and their reviews, or choose **All categories** to show every category.
+Businesses with multiple categories appear under each matching category. The list
+updates when you refresh and keeps your selection while that category exists.
+Category filters also apply to filtered exports and combine with the other filters.
+
+Search matches every displayed field without requiring a special syntax. Business
+filters include minimum rating, contact availability, and operational status.
+The Reviews tab shares text search and minimum rating; business contact/status
+filters apply only to Businesses. Click a column heading to sort ascending or
+descending; ratings, review counts, and coordinates sort numerically. Drag column
+edges to resize. Scroll horizontally to see all fields.
+
+Select a business to see its complete details across the full width below the table.
+Manual refresh preserves your scroll position. While detail text is selected for
+copying, updates to that detail text are deferred; clear the selection and click
+refresh again to display them. Refresh reads saved data, without re-scraping Google.
+Opening the app or choosing a database loads its data once.
+Double-click it, or click **Open externally**, to open that exact Google Maps listing
+in your OS default browser. On Linux, the app uses `gio open` to honor the current
+HTTP/HTTPS MIME associations (with `xdg-open` as a fallback when GIO is unavailable).
+Website and Maps links in the details use the same launcher. No browser is hardcoded.
+
+## Export
+
+- **Export filtered** exports every matching row, in the current sort order.
+- **Export selected** exports only highlighted rows; Ctrl/Shift allow multiple selection.
+- Choose CSV for Excel/Sheets or JSON for native numeric types and exact raw values.
+- The Businesses and Reviews tabs export separately with all of their fields.
+- **Copy selected** puts tab-separated values on the clipboard.
+
+Business exports include all stored business fields, including description,
+neighborhood, IDs, review URL, owner-claimed marker, discovery query and timestamp,
+plus the exact Maps link. Review exports include all stored review fields plus the associated business name.
+CSV uses UTF-8 with a BOM and prefixes potential spreadsheet formulas with an
+apostrophe. International phone numbers therefore retain their leading `+` as
+spreadsheet text. JSON preserves the original values.
+
+Google does not provide every field on every business. Email extraction depends
+on a reachable business website, and review text may be restricted. Grid coverage
+and unlimited pages increase discovery, but cannot guarantee every listing or review.
+
+## Troubleshooting
+
+- Missing PySide6: install `requirements-gui.txt` using the same Python used to launch.
+- Linux Qt platform errors: check that a desktop session and your distribution's
+  Qt/XCB and graphics system libraries are installed.
+- A completed search returns no new results: enable **Revisit completed searches**.
+- Extraction halts or returns an error: inspect **Activity**. Stored data remains browsable.
+
+## Offline verification
+
+```bash
+QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests -v
+```
+
+The checks use temporary databases and exercise sorting, filters, exports,
+read-only loading, original CLI invocation, and the stop protocol. They do not
+scrape Google or require live network access. A headless Qt window was also
+checked against the existing database.

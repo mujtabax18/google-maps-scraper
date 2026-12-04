@@ -27,3 +27,32 @@ output/
 *.log
 *.sqlite3-wal
 *.sqlite3-shm
+
+# Private local state and exports, regardless of their selected output directory
+*.sqlite3
+*.sqlite
+*.db
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+*.csv
+*.json
+*.jsonl
+*.xlsx
+*.xls
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.agents/
+.codex/
+.aws/
+.maps-explorer.ini
+
+# Common user export directories and operating system files
+exports/
+private/
+local-data/
+.DS_Store
+Thumbs.db

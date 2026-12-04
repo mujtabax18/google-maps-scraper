@@ -1,0 +1,26 @@
+# Third-party notices
+
+## Original Google Maps Scraper
+
+Source: https://github.com/sonagara-vashram/google-maps-scraper
+
+Copyright (c) 2026 Sonagara Vasram. Licensed under MIT. The complete original
+notice and terms are preserved in [LICENSE](LICENSE).
+
+## GUI and runtime dependencies
+
+The fork's additions use the same MIT license as the original project. This does
+not relicense their third-party dependencies. PySide6/Qt, shiboken6, curl_cffi,
+requests, and their transitive dependencies retain the license notices distributed
+with the installed packages. In particular, PySide6/Qt is distributed under its
+applicable Qt commercial and open-source licensing options, rather than this
+repository's MIT license. Consult the packages' bundled notices and the
+[Qt for Python licensing documentation](https://doc.qt.io/qtforpython-6/licenses.html)
+when distributing an application bundle.
+
+This repository distributes Python source and locally authored SVG icons; it does
+not bundle a Qt runtime, browser runtime, or third-party font package.
+
+Google Maps and Google are trademarks of their respective owners. This fork is
+not affiliated with or endorsed by Google or the upstream author. A software
+license does not provide rights to third-party services, branding, or collected data.

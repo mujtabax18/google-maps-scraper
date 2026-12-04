@@ -1,0 +1,42 @@
+# Changelog
+
+## Desktop GUI release — 2026-12-04
+
+Built on upstream commit `53db41b` from
+[sonagara-vashram/google-maps-scraper](https://github.com/sonagara-vashram/google-maps-scraper).
+The original scraper implementation is unchanged.
+
+### Added
+
+- Optional PySide6 desktop frontend and `gui.py` launcher.
+- Extraction controls that call the existing CLI in a child process, with activity
+  output, cooperative stopping, and the original resume behavior.
+- Business/review tables, full-width business details, and numerical sorting.
+- Category discovery with per-category counts, an All categories option, and
+  combined category/text/rating/contact/status filters.
+- CSV and JSON exports for filtered or selected rows, with spreadsheet formula
+  neutralization in CSV and native values preserved in JSON.
+- Light, dark, and system themes with saved appearance preferences.
+- Manual Refresh selected and Refresh all controls that read the saved database.
+- External Maps and website links using the OS browser association; Linux prefers
+  the current GIO MIME association, with xdg-open as an availability fallback.
+- Offline regression tests, fictional-data screenshots and a reproducible capture
+  script, contributor guidance, and dated AI contribution records.
+
+### Refined during development
+
+- Replaced the embedded browser with external opening and expanded the details panel.
+- Fixed mixed system/widget colors, low-contrast controls, and narrow sidebar layout.
+- Removed periodic automatic refresh and automatic reloading after extraction ends.
+- Prevented unchanged details from being rebuilt; preserved scrolling on updates
+  and deferred text replacement while a copy selection is active.
+
+### Publication preparation
+
+- Rewrote the main README with a separate everyday-user quick start and developer notes.
+- Preserved the upstream README and MIT license; documented original and AI contributions.
+- Added broader ignore rules for runtime data and credentials.
+- Kept collected records, user databases, proxy credentials, and local exports out of
+  the new release files. Screenshots contain only fictional records.
+
+See [docs/AI_DEVELOPMENT_LOG.md](docs/AI_DEVELOPMENT_LOG.md) for validation evidence.
