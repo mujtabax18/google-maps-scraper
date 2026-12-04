@@ -5,6 +5,7 @@ import threading
 
 from google_maps_scraper.cli import main
 from desktop_gui.telemetry import notifications
+from desktop_gui.area_search import grid_center, runner_area
 
 
 def listen() -> None:
@@ -16,5 +17,7 @@ def listen() -> None:
 
 if __name__ == '__main__':
     threading.Thread(target=listen, daemon=True).start()
-    with notifications():
+    arguments, center, radius = runner_area(sys.argv[1:])
+    sys.argv[1:] = arguments
+    with grid_center(center, radius), notifications():
         raise SystemExit(main())

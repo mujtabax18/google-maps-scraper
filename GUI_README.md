@@ -5,18 +5,47 @@ configuration, and data files are preserved.
 
 ## Launch
 
-From the project directory:
+On Linux, open a terminal in the project folder and run:
+
+```bash
+bash launch-gui.sh
+```
+
+Use that same command for the first launch and every later launch. The launcher
+creates `.venv`, installs `requirements-gui.txt` once, and starts the app. It reuses
+that environment without activation. Changed requirements or missing dependencies
+trigger installation again. First setup requires internet access, Python 3.11+,
+and your distribution's Python `venv` support. If installation fails, fix the
+reported cause and rerun the same command. It also works when invoked by its full
+path from another directory. No system Python packages are modified.
+
+For a demo without scraping:
+
+```bash
+bash launch-gui.sh --demo
+```
+
+Choose **View fictional data** to browse eight invented businesses and one invented
+review. The demo uses a temporary database, disables extraction/AI tools and database
+switching, and removes its database on normal close. **Open fictional demo** on the
+regular Start page opens this demo in a separate window. It never loads the regular
+`state.sqlite3`. Demo links still use the OS browser only when explicitly opened.
+
+For manual setup on other platforms (or an existing environment):
 
 ```bash
 python -m pip install -r requirements-gui.txt
 python gui.py
+# Optional fictional demo:
+python gui.py --demo
 ```
 
-After activating a virtual environment, use `python gui.py` on any platform.
-For step-by-step Windows and Linux/macOS setup, see the [quick start](README.md#quick-start-for-everyday-users).
-
-Python 3.11+ and a desktop session are required. PySide6 Essentials supplies the widgets. No Google Maps API key, paid API, or browser driver is needed.
-The original CLI still works with just `requirements.txt`.
+See the [quick start](README.md#quick-start-for-everyday-users) for virtual environment
+activation. Python 3.11+ and a desktop session are required. PySide6 Essentials
+supplies the widgets. No Google Maps API key, paid API, or browser driver is needed.
+The original CLI still works with just `requirements.txt`; the launcher is optional.
+Linux clean setup and repeat demo startup were checked with Qt offscreen and Python
+3.14. Windows/macOS setup and physical desktop interaction remain unverified.
 
 ## Appearance
 
@@ -30,10 +59,11 @@ The theme covers the desktop controls, tables, details, menus, and Qt dialogs.
 Before starting, read [Legal and responsible use](LEGAL.md). Check that the
 source permits your intended collection and reuse, including any export or sharing.
 
-1. Enter a **category and location**, or enter a **free search** instead.
-2. Keep full details and email extraction enabled to collect the rich fields.
+1. The app opens on **Start**. Enter a **category and location**. The primary
+   action is **Start extraction**. Open **Advanced** for a **free search** instead.
+2. **Advanced** contains full details and email extraction (both enabled by default).
    Enable reviews for review text and owner replies when Google provides them.
-3. For broader coverage, enable **Wider coverage** with a category and location.
+3. Under **Advanced**, enable **Wider coverage** with a category and location.
    Grid cell size and optional radius control the searched area. Free search
    cannot be combined with grid coverage.
 4. Click **Start extraction**. Use **Refresh selected** to reload one business and
@@ -44,7 +74,15 @@ source permits your intended collection and reuse, including any export or shari
    search resumes unfinished jobs on the next run. Enable **Revisit completed
    searches** to run jobs the scraper already completed.
 
-The app initially reads the existing `state.sqlite3`. **Open database** lets you
+**Advanced** also contains pages per search (10 by default; 0 means unlimited),
+workers (2), grid cell size (2 km), grid radius (0 uses the city boundary), language
+(`en`), country (`us`), proxy file (blank uses a direct connection), and revisit
+completed searches. These controls use the same scraper arguments as before.
+Collapsing Advanced retains its current values, including a free search override.
+**Settings** still holds optional AI/API/MCP configuration.
+
+Open **Explore** to browse saved results. The app initially
+reads the existing `state.sqlite3`. **Open database** lets you
 choose another scraper database. Browsing uses a read-only connection; only the
 original scraper writes data during extraction. Automatic scraper CSV outputs
 are written beside the selected database as `businesses.csv` and `reviews.csv`.
@@ -56,81 +94,200 @@ Businesses with multiple categories appear under each matching category. The lis
 updates when you refresh and keeps your selection while that category exists.
 Category filters also apply to filtered exports and combine with the other filters.
 
-Search matches every displayed field without requiring a special syntax. Business
-filters include minimum rating, contact availability, and operational status.
-The Reviews tab shares text search and minimum rating; business contact/status
-filters apply only to Businesses. Click a column heading to sort ascending or
-descending; ratings, review counts, and coordinates sort numerically. Drag column
-edges to resize. Scroll horizontally to see all fields.
+Search matches saved business fields without special syntax. Business search,
+category, rating and advanced filters also restrict associated reviews. Click
+column headings to sort numerically/alphabetically. The table fills most of Explore;
+only commonly useful columns are visible initially. More columns and all export
+formats are available under **Advanced filters**.
 
-Select a business to see its complete details across the full width below the table.
-Manual refresh preserves your scroll position. While detail text is selected for
-copying, updates to that detail text are deferred; clear the selection and click
-refresh again to display them. Refresh reads saved data, without re-scraping Google.
-Opening the app or choosing a database loads its data once.
-Double-click it, or click **Open externally**, to open that exact Google Maps listing
-in your OS default browser. On Linux, the app uses `gio open` to honor the current
-HTTP/HTTPS MIME associations (with `xdg-open` as a fallback when GIO is unavailable).
-Website and Maps links in the details use the same launcher. No browser is hardcoded.
+Click a business or review row to open its details in a separate dialog. Enter on
+a focused row also opens details. Ctrl/Shift-click selects several rows without
+opening dialogs, for copying/exporting. Business dialogs provide **Open Google
+Maps** and **Refresh saved details**; review dialogs refresh that review's business
+and associated reviews from SQLite. No row click launches an external browser.
 
-## Extracted data workspace
+Details preserve unchanged content, scroll position and selected text during
+manual refresh. Clear an active copy selection and refresh again to display
+changed text. Refresh never re-scrapes Google. Website and Maps links use the OS
+browser (GIO/xdg-open on Linux), with no embedded browser or hardcoded browser.
+Opening the app or changing database loads saved data once; later reloads are manual.
 
-Open **Extracted data** for a separate browsing and export page. Explore, extraction,
-batches and planning remain available. Both browsing pages use the same saved
-snapshot; their filters and column choices are independent. **Refresh all** reads
-all saved businesses and reviews. **Refresh selected** reads only the business
-selected on this page and its reviews. Extraction completion does not reload data.
+## Choose an area on the map
 
-- Check multiple **Categories**. Choose **Match any** (OR) or **Match all** (AND).
-  Names match exactly, ignoring case; counts include each business once per category.
-  **All categories** clears category restrictions.
-- Enter multiple **Locations**, separated by semicolons, for example
-  `Example City; Another City`. Any term can match within the saved address or
-  neighborhood, ignoring case. These are text matches, not geographic boundaries:
-  the source database has no dedicated city/country columns.
-- Check multiple **Neighborhoods** to match any selected neighborhood exactly.
-- Combine search, minimum/maximum business rating, minimum review count, required
-  email/phone/website, status, extraction batch, and UTC discovery bounds. Different
-  filter groups combine with AND. Multiple checked contact requirements all apply.
-  Missing ratings/review counts are treated as zero. Date bounds are inclusive;
-  a date without a time means midnight UTC, including the Until field.
-- **Associated reviews** shows reviews belonging to businesses matching every
-  business filter. Rating, dates and search on this page refer to businesses.
-- Click column headers to sort. Ctrl/Shift selects multiple rows. Business details
-  preserve unchanged text, scrolling and active text selections during refresh.
-- **Choose visible / exported columns** controls table visibility and exports,
-  separately for businesses and reviews. **Export filtered** exports all matching
-  rows; **Export selected** exports the highlighted rows, in displayed order.
-- Choose **CSV**, **TSV**, **JSON**, or **HTML**. CSV/TSV work with spreadsheets,
-  JSON retains native values, and HTML produces an escaped, standalone table.
-  CSV/TSV neutralize potential spreadsheet formulas. All formats use UTF-8.
-- **Reset filters** restores all businesses. Invalid dates or reversed ranges
-  hide results and disable exporting until corrected.
+On **Start**, enter a business category and click **Choose area on map** beside
+Location. A large map dialog opens with OpenStreetMap already loading. No map key,
+coordinate fields or provider choices are needed.
 
-![Extracted data in Light theme, fictional records](docs/screenshots/light-data.png)
-![Extracted data in Dark theme, fictional records](docs/screenshots/dark-data.png)
+1. Search for a city, neighborhood or place and press Enter or **Search**. The
+   first matching location is shown automatically; choose another result if needed.
+2. Click the map to drop a pin, or drag the pin to adjust it. Drag elsewhere on
+   the map to pan. Scroll to zoom around your pointer, double-click to zoom in,
+   or use the +/− controls. Keyboard arrows pan; +/− zoom; Home returns to the
+   selected pin; Enter/Space on the focused map selects the viewport center.
+3. Increase or decrease **Radius** (0.1–5 km). The circle updates immediately.
+4. Click **Use this area** to return to Start with a readable location name and
+   radius summary. **Cancel** leaves Start's existing selection unchanged.
+5. Click **Start extraction**. It uses the existing scraper. Choosing/searching
+   on the map never starts extraction or makes a paid Places request.
 
-## Export
+The small **ⓘ** icon at the lower left has attribution, privacy and policy details
+in its hover tooltip and links in its menu. A compact **© OpenStreetMap contributors**
+credit stays visible beside it, as required by the tile provider. External links
+open in the OS browser; the dialog uses native Qt, not an embedded browser.
 
-- **Export filtered** exports every matching row, in the current sort order.
-- **Export selected** exports only highlighted rows; Ctrl/Shift allow multiple selection.
-- Choose CSV for Excel/Sheets or JSON for native numeric types and exact raw values.
-- The Businesses and Reviews tabs export separately with all of their fields.
-- **Copy selected** puts tab-separated values on the clipboard.
+Opening the dialog requests only visible map tiles, at most four concurrently;
+these are cached for at least seven days in the OS cache directory. It does not
+prefetch tiles or download cities for offline use. Explicit place searches use
+Photon / komoot with OpenStreetMap data, return at most five results and use a
+small session cache and one-second UI cooldown. There is no search-as-you-type or
+background geocoding. Public services can be unavailable or rate limited. The
+fictional demo keeps the dialog offline and disables online location searches.
 
-Business exports include all stored business fields, including description,
-neighborhood, IDs, review URL, owner-claimed marker, discovery query and timestamp,
-plus the exact Maps link. Review exports include all stored review fields plus the associated business name.
-CSV uses UTF-8 with a BOM and prefixes potential spreadsheet formulas with an
-apostrophe. International phone numbers therefore retain their leading `+` as
-spreadsheet text. JSON preserves the original values.
+Map selection sets the chosen center and radius for the GUI-only grid adapter.
+The original scraper's viewports cover a square around the circle and may return
+listings outside it; the radius is not a guarantee of Google coverage or strict
+search boundaries. Centers near the poles/date line are rejected. The source
+scraper and CLI are unchanged. **Start → Advanced → Use selected map area** shows
+when this mode is active. Typing a new Location clears map mode; AI search plans
+also clear it and use their own locations. No latitude/longitude is shown to users.
 
-Google does not provide every field on every business. Email extraction depends
-on a reachable business website, and review text may be restricted. Grid coverage
-and unlimited pages increase discovery, but cannot guarantee every listing or review.
+![Map selection dialog with fictional offline preview](docs/screenshots/light-map-dialog.png)
+![Map selection dialog in Dark theme](docs/screenshots/dark-map-dialog.png)
+
+## Area research: results, statistics and comparisons
+
+Choose an area from Start, then open **Area research**. The default data source is
+your already-loaded scraper database. Provider controls and keys are in Settings.
+
+- **Businesses** lists the records inside the selected circle, ordered by distance.
+  Select a row and use **Open selected listing** to open it in the OS browser.
+  **Refresh all saved data** reads the complete database. **Refresh selected saved
+  business** reads only that business and its reviews. Neither re-scrapes Google.
+- The summary shows matching record count, records per km², mean business rating
+  and rated sample size, total recorded reviews and missing-value counts. Missing
+  or invalid coordinates and records outside the circle are excluded and counted.
+  Stable IDs are deduplicated. Category matching is exact and case-insensitive;
+  comma-separated categories each count a business once.
+- **Statistics / compare areas** shows category counts/shares. Shares can sum to
+  more than 100% because businesses can have several categories. Name an area and
+  use **Keep comparison**, then choose another area from Start. The latest ten
+  observations retain the area label, radius, source, category and provider-fetch
+  time or saved-snapshot label. **Clear comparisons** clears these in-memory rows.
+  Closing the window discards comparisons.
+
+Counts describe observed records, not an exhaustive business census. They do not
+measure demand, profitability, footfall or saturation, or tell you which business
+to open. Compare equivalent sources/categories, radii and collection dates.
+Changing the circle invalidates old provider results until explicitly loaded again.
+Saved records can be filtered without any network calls or database reload. There
+is no periodic or extraction-completion refresh.
+
+### Optional providers in Settings
+
+Open **Settings → Maps and optional data providers**. **Area research data** selects:
+
+| Source | How it works |
+| --- | --- |
+| **Saved scraper data** | Default; uses the manually loaded database snapshot. No key or provider request. |
+| **OpenStreetMap (free)** | **Load comparison data for selected area** makes one Overpass query for named shops, offices, crafts, selected commercial amenities and lodging. No key needed. |
+| **Google Places API (paid)** | Enter a session-only key, optionally a supported place type such as `dentist`, then explicitly load the paid comparison data. |
+
+Changing a provider or entering a key makes no request. Start's extraction button
+always runs the existing scraper. The optional provider-loading button appears
+only in Settings. **Save data-source preference** saves the selected source;
+keys and provider responses are never written to preferences, history, SQLite or
+exports. Google keys are masked and cleared when the window closes. Paid setup
+requires Places API (New) and billing in Google Cloud; the setup-guide link opens
+Google's documentation in the default browser.
+
+Google Nearby Search (New) returns at most **20 results**, with no pagination here;
+it is a limited sample, not the total number of businesses. Requested fields are
+name, ID, primary type, coordinates, rating, review count and attribution. Charges
+depend on your Google account and field selection. One click makes one request,
+with a 35-second socket timeout and no automatic retry. Errors omit raw bodies
+and keys. The app waits for provider/location workers before final shutdown.
+
+Google records remain in tables and are never drawn on the OSM map. Previously
+loaded OSM observations can be shown as business pins when reopening the dialog;
+clicking one selects its business in Area research. Demo pins are fictional. OSM
+ways/relations use representative centers, not building footprints, and distinct
+OSM feature IDs can represent one real business. Coverage varies by source.
+
+The map provider sees your IP and viewed tile coordinates; Photon receives the
+search text, Overpass the requested circle, and Google the selected circle and
+optional place type only when explicitly loading paid data. Review the
+[OSM tile policy](https://operations.osmfoundation.org/policies/tiles/),
+[Photon guidance](https://github.com/komoot/photon#demo-server),
+[Overpass guidance](https://dev.overpass-api.de/overpass-doc/en/preface/commons.html),
+[Google Places policy](https://developers.google.com/maps/documentation/places/web-service/policies),
+and [Nearby Search limits](https://developers.google.com/maps/documentation/places/web-service/nearby-search).
+OSM's ODbL does not grant permission to reuse Google's content; see [LEGAL.md](LEGAL.md).
+Live services and paid API calls have not been validated by the offline tests.
+
+![Area statistics with fictional data](docs/screenshots/dark-statistics.png)
+
+## Explore: simple browsing and advanced options
+
+Explore combines the former Extracted data workspace and basic browser into one
+page with one snapshot and filter state. There is no separate Extracted data tab.
+The inline details panel is replaced by dialogs, leaving most of the screen for
+the table. **Businesses**, **Associated reviews** and **Activity** remain available.
+
+Start with Search, the counted category dropdown and **Rating ≥**. Choose
+**All categories** to clear category restrictions. All individual comma-separated
+categories are discovered; matching is exact and case-insensitive. Counts include
+each business only once per category. **Reset** clears basic and advanced filters.
+
+Open **Advanced filters** only when needed. It reveals a scrollable sidebar:
+
+- Check multiple categories and choose **Match any** or **Match all**. The basic
+  dropdown mirrors a single checked category, or shows how many are selected.
+  Choosing a basic category replaces the advanced category selection; choosing
+  All categories clears it.
+- Enter location terms separated by semicolons; matches any substring in the
+  saved address or neighborhood. Check neighborhoods for exact matches.
+- Set maximum business rating, minimum review count, required email/phone/website
+  and operational status. The basic minimum rating combines with these filters.
+- Choose an extraction batch and inclusive UTC discovery dates. Dates refer to
+  business discovery, including when filtering associated reviews. A date without
+  a time means midnight UTC. Missing dates are excluded when date limits are set.
+- Groups combine with AND; all checked contact requirements must match. Missing
+  ratings/review counts are treated as zero. Search refers to business fields;
+  associated reviews belong to businesses matching every active business filter.
+- Invalid dates or reversed rating/date ranges hide results and disable exports
+  until corrected. A visible summary identifies active advanced filters even
+  after the sidebar is collapsed. Collapsing preserves every filter value.
+
+### Export and columns
+
+Use **Export… → Export matching rows** or **Export selected rows**. CSV is the
+default; **Advanced filters → Export format** offers CSV, TSV, JSON and HTML.
+**Copy selected** copies a tab-separated table with headers. Exports and copies
+follow the active table, current filters, sorting and selected export columns.
+Ctrl/Shift selects several rows without opening detail dialogs.
+
+The default business table shows name, categories, address, phone, email, rating
+and review count. Reviews show business, reviewer, rating, text and date. Expand
+**Choose visible / exported columns** to change the fields for each table, or use
+**Use all fields for this table** for a complete export. Full saved fields remain
+available in each row's details dialog regardless of visible columns. Activity
+is diagnostic text and has no table export action.
+
+CSV/TSV use UTF-8 with a BOM and neutralize spreadsheet formulas. JSON preserves
+native types; HTML is an escaped standalone table. Exports protect source/history
+databases and active scraper output paths, including resolved symlink destinations.
+No local exports should be published in the source repository. Field availability
+still depends on Google/business websites; coverage is not exhaustive.
+
+![Explore with basic controls, fictional records](docs/screenshots/light-theme.png)
+![Optional advanced filters, fictional records](docs/screenshots/dark-explore-advanced.png)
+![Business details dialog, fictional record](docs/screenshots/light-details.png)
 
 ## Troubleshooting
 
+- Linux launcher fails creating `.venv`: install your distribution’s `python3-venv`
+  support and confirm `python3 --version` is at least 3.11, then rerun the launcher.
+- First dependency download fails: check internet access and rerun the launcher.
 - Missing PySide6: install `requirements-gui.txt` using the same Python used to launch.
 - Linux Qt platform errors: check that a desktop session and your distribution's
   Qt/XCB and graphics system libraries are installed. On minimal Debian/Ubuntu
@@ -148,12 +305,11 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests -v
 
 The checks use temporary databases and exercise sorting, filters, exports,
 read-only loading, original CLI invocation, and the stop protocol. They do not
-scrape Google or require live network access. A headless Qt window was also
-checked against the existing database.
+scrape Google or require live network access. Demo launch checks use only temporary fictional data.
 
 ## Extraction overview and batch history
 
-**Explore** keeps the original search, tables and details. **Extraction / batches**
+**Start** holds extraction controls; **Explore** keeps the tables, filters and details. **Extraction / batches**
 shows job completion and listing notifications as the child process saves pages.
 The progress bar measures completed search jobs, not a percentage of all possible
 Google listings. Details/email/review enrichment can continue after discovery.
@@ -205,7 +361,7 @@ For browser planning without an API key:
 3. Paste the reply into the main box and click **Start searches**.
 
 Searches run sequentially as separate batches, linked to the saved plan, using
-Explore's extraction settings. Stop cancels the remaining queue and cooperatively
+**Start → Advanced** extraction settings. Stop cancels the remaining queue and cooperatively
 stops the current search. Failures/halts also cancel the remaining queue.
 
 You can use a browser service's available free tier; its account rules and usage
@@ -226,7 +382,7 @@ A manually written plan works too:
 Use either category + location or a free query per search, with 1–20 distinct
 searches. Plans reject unknown fields, missing values, command flags and oversized
 text. Free-query plans require Wider coverage to be off. Extraction options remain
-under your control in Explore. Revisit completed searches still governs whether
+under your control in **Start → Advanced**. Revisit completed searches still governs whether
 upstream search jobs are skipped. A completed batch can therefore find zero listings.
 
 For **OpenAI API** planning, enter your structured-output-capable model and a

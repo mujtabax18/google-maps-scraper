@@ -1,7 +1,6 @@
-"""Independent extracted-data workspace over the explicitly loaded GUI snapshot."""
+"""Unified Explore workspace with simple browsing and optional advanced controls."""
 from __future__ import annotations
 
-import html
 from collections import Counter
 from pathlib import Path
 
@@ -10,11 +9,12 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDoubleSpinBox,
     QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea,
-    QSpinBox, QSplitter, QTabWidget, QTableView, QTextBrowser, QVBoxLayout, QWidget,
+    QSpinBox, QSplitter, QTabWidget, QTableView, QVBoxLayout, QWidget, QMenu, QToolButton, QHeaderView,
 )
 
 from .data import BUSINESS_FIELDS, REVIEW_FIELDS, export_rows, maps_url
 from .timefilter import parse_time
+from .details import RecordDetailsDialog
 
 
 def categories(row):
@@ -66,38 +66,62 @@ class DataProxy(QSortFilterProxyModel):
             self.invalidateFilter()
 
 
-class ExtractedDataPage(QWidget):
+class ExplorePage(QWidget):
     def __init__(self, window):
         super().__init__()
         self.window = window
-        self.valid = True
-        self.current = None
-        self.details_html = None
+        self.valid, self.current = True, None
         layout = QVBoxLayout(self)
-        heading = QLabel('Extracted data')
-        heading.setObjectName('title')
-        layout.addWidget(heading)
-        self.source = QLabel('Saved snapshot · use Refresh all to load newly extracted records')
-        self.source.setWordWrap(True)
-        layout.addWidget(self.source)
+        layout.setContentsMargins(8, 8, 8, 8)
         toolbar = QHBoxLayout()
-        for text, callback in [('Open database…', window.choose_database), ('Refresh selected', self.refresh_selected), ('Refresh all', window.refresh), ('Reset filters', self.reset)]:
-            button = QPushButton(text)
-            button.clicked.connect(callback)
-            toolbar.addWidget(button)
-        toolbar.addStretch()
+        self.source = QLabel('Saved data')
+        toolbar.addWidget(self.source, 1)
+        self.open_database = QPushButton('Open database…')
+        self.open_database.clicked.connect(window.choose_database)
+        toolbar.addWidget(self.open_database)
+        self.refresh_selected_button = QPushButton('Refresh selected')
+        self.refresh_selected_button.clicked.connect(self.refresh_selected)
+        toolbar.addWidget(self.refresh_selected_button)
+        self.refresh_all_button = QPushButton('Refresh all')
+        self.refresh_all_button.clicked.connect(window.refresh)
+        toolbar.addWidget(self.refresh_all_button)
         layout.addLayout(toolbar)
+        simple = QHBoxLayout()
+        self.search = QLineEdit()
+        self.search.setPlaceholderText('Search businesses…')
+        simple.addWidget(self.search, 1)
+        self.category_filter = QComboBox()
+        self.category_filter.setAccessibleName('Filter by business category')
+        self.category_filter.addItem('All categories', '')
+        self.category_filter.setMinimumWidth(220)
+        simple.addWidget(self.category_filter)
+        self.minimum = QDoubleSpinBox()
+        self.minimum.setRange(0, 5)
+        self.minimum.setSingleStep(.5)
+        self.minimum.setPrefix('Rating ≥ ')
+        simple.addWidget(self.minimum)
+        self.advanced_toggle = QPushButton('Advanced filters ▸')
+        self.advanced_toggle.setCheckable(True)
+        simple.addWidget(self.advanced_toggle)
+        reset = QPushButton('Reset')
+        reset.clicked.connect(self.reset)
+        simple.addWidget(reset)
+        layout.addLayout(simple)
+        self.active_filters = QLabel()
+        self.active_filters.hide()
+        layout.addWidget(self.active_filters)
+        self.error = QLabel()
+        self.error.setWordWrap(True)
+        self.error.hide()
+        layout.addWidget(self.error)
         split = QSplitter()
         layout.addWidget(split, 1)
         sidebar = QWidget()
         sidebar.setObjectName('sidebar')
         form = QFormLayout(sidebar)
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
-        self.search = QLineEdit()
-        self.search.setPlaceholderText('Search any business field')
-        form.addRow('Search', self.search)
         self.category_choices = Choices('Multiple business categories')
-        form.addRow('Categories', self.category_choices)
+        form.addRow('Multiple categories', self.category_choices)
         self.category_mode = QComboBox()
         self.category_mode.addItems(['Match any selected category', 'Match all selected categories'])
         form.addRow(self.category_mode)
@@ -106,17 +130,14 @@ class ExtractedDataPage(QWidget):
         form.addRow(self.all_categories)
         self.locations = QLineEdit()
         self.locations.setPlaceholderText('Example City; Another City')
-        self.locations.setToolTip('Separate locations with semicolons. Matches any term within address or neighborhood, case-insensitively.')
+        self.locations.setToolTip('Separate locations with semicolons; matches address or neighborhood.')
         form.addRow('Locations (any)', self.locations)
         self.neighborhoods = Choices('Multiple neighborhoods')
         form.addRow('Neighborhoods', self.neighborhoods)
-        self.minimum = QDoubleSpinBox()
         self.maximum = QDoubleSpinBox()
-        for widget in (self.minimum, self.maximum):
-            widget.setRange(0, 5)
-            widget.setSingleStep(.5)
+        self.maximum.setRange(0, 5)
+        self.maximum.setSingleStep(.5)
         self.maximum.setValue(5)
-        form.addRow('Minimum rating', self.minimum)
         form.addRow('Maximum rating', self.maximum)
         self.review_min = QSpinBox()
         self.review_min.setRange(0, 2147483647)
@@ -137,29 +158,35 @@ class ExtractedDataPage(QWidget):
             widget.setPlaceholderText('YYYY-MM-DD HH:MM (UTC)')
         form.addRow('Discovered from', self.since)
         form.addRow('Discovered until', self.until)
-        hint = QLabel('Groups combine with AND. Locations and neighborhoods match any chosen value. Reviews belong to matching businesses. Dates use business discovery time.')
-        hint.setWordWrap(True)
-        form.addRow(hint)
+        self.format = QComboBox()
+        self.format.addItems(['CSV', 'TSV', 'JSON', 'HTML'])
+        form.addRow('Export format', self.format)
+        self.columns_toggle = QCheckBox('Choose visible / exported columns')
+        form.addRow(self.columns_toggle)
+        self.columns = Choices('Visible and exported columns')
+        self.columns.hide()
+        form.addRow(self.columns)
+        self.columns_toggle.toggled.connect(self.columns.setVisible)
+        all_columns = QPushButton('Use all fields for this table')
+        all_columns.clicked.connect(self.use_all_columns)
+        form.addRow(all_columns)
         for combo in (self.category_mode, self.status, self.batch):
             combo.setMinimumContentsLength(12)
             combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        scroll = QScrollArea()
-        scroll.setObjectName('sidebarScroll')
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(sidebar)
-        scroll.setMinimumWidth(330)
-        split.addWidget(scroll)
-        content = QWidget()
-        body = QVBoxLayout(content)
-        self.summary = QLabel()
-        self.summary.setObjectName('summary')
-        self.summary.setWordWrap(True)
-        body.addWidget(self.summary)
-        self.error = QLabel()
-        self.error.setWordWrap(True)
-        body.addWidget(self.error)
+        self.advanced_panel = QScrollArea()
+        self.advanced_panel.setWidgetResizable(True)
+        self.advanced_panel.setWidget(sidebar)
+        self.advanced_panel.setMinimumWidth(310)
+        self.advanced_panel.setMaximumWidth(370)
+        split.addWidget(self.advanced_panel)
+        self.advanced_panel.hide()
+        self.advanced_toggle.toggled.connect(self.toggle_advanced)
         self.tabs = QTabWidget()
+        split.addWidget(self.tabs)
+        split.setStretchFactor(1, 1)
         self.proxies, self.tables = [], []
+        self.column_sets = [set(('name', 'categories', 'address', 'phone', 'email', 'rating', 'review_count')),
+                            set(('business_name', 'reviewer_name', 'rating', 'text', 'date'))]
         for title, model in zip(('Businesses', 'Associated reviews'), window.models):
             proxy = DataProxy()
             proxy.setSourceModel(model)
@@ -172,44 +199,47 @@ class ExtractedDataPage(QWidget):
             table.setAlternatingRowColors(True)
             table.setWordWrap(False)
             table.verticalHeader().hide()
-            table.horizontalHeader().setDefaultSectionSize(150)
-            table.setColumnWidth(0, 230)
+            table.horizontalHeader().setDefaultSectionSize(155)
+            table.horizontalHeader().setStretchLastSection(False)
+            for field, width in (('name', 220), ('categories', 175), ('phone', 155), ('email', 190), ('rating', 85), ('review_count', 110), ('business_name', 220), ('reviewer_name', 170), ('date', 150)):
+                if field in model.fields:
+                    table.setColumnWidth(model.fields.index(field), width)
+            stretch = 'address' if 'address' in model.fields else 'text'
+            table.horizontalHeader().setSectionResizeMode(model.fields.index(stretch), QHeaderView.ResizeMode.Stretch)
             self.tabs.addTab(table, title)
             self.proxies.append(proxy)
             self.tables.append(table)
-        body.addWidget(self.tabs, 3)
+        self.tabs.addTab(window.logs, 'Activity')
+        self.summary = QLabel()
+        self.summary.setObjectName('summary')
+        self.summary.setWordWrap(True)
         actions = QHBoxLayout()
-        self.format = QComboBox()
-        self.format.addItems(['CSV', 'TSV', 'JSON', 'HTML'])
-        actions.addWidget(QLabel('Export format'))
-        actions.addWidget(self.format)
-        self.export_buttons = []
-        for text, callback in [('Export filtered…', lambda: self.export(False)), ('Export selected…', lambda: self.export(True)), ('Copy selected', self.copy), ('Open Maps', self.open_maps)]:
-            button = QPushButton(text)
-            button.clicked.connect(callback)
-            actions.addWidget(button)
-            if text.startswith('Export'):
-                self.export_buttons.append(button)
-        body.addLayout(actions)
-        self.columns_toggle = QCheckBox('Choose visible / exported columns')
-        body.addWidget(self.columns_toggle)
-        self.columns = Choices('Visible and exported columns')
-        self.columns.setVisible(False)
-        body.addWidget(self.columns)
-        self.column_sets = [set(BUSINESS_FIELDS), set(REVIEW_FIELDS)]
-        self.columns_toggle.toggled.connect(self.columns.setVisible)
+        actions.addWidget(self.summary, 1)
+        export_button = QToolButton()
+        export_button.setText('Export…')
+        export_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(export_button)
+        self.export_buttons = [menu.addAction('Export matching rows…', lambda: self.export(False)),
+                               menu.addAction('Export selected rows…', lambda: self.export(True))]
+        export_button.setMenu(menu)
+        actions.addWidget(export_button)
+        self.copy_button = QPushButton('Copy selected')
+        self.copy_button.clicked.connect(self.copy)
+        actions.addWidget(self.copy_button)
+        layout.addLayout(actions)
+        self.details_dialog = RecordDetailsDialog(window, window.open_url, refresh=self.refresh_business, open_maps=self.open_maps)
+        self.review_dialog = RecordDetailsDialog(window, window.open_url, refresh=self.refresh_review)
+        self.info = self.details_dialog.browser
+        self.tables[0].selectionModel().selectionChanged.connect(self.show_details)
+        self.tables[0].clicked.connect(self.open_business_details)
+        self.tables[0].activated.connect(self.open_business_details)
+        self.tables[1].clicked.connect(self.open_review_details)
+        self.tables[1].activated.connect(self.open_review_details)
         self.columns.itemChanged.connect(self.change_columns)
         self.tabs.currentChanged.connect(self.populate_columns)
         self.populate_columns()
-        self.info = QTextBrowser()
-        self.info.setOpenLinks(False)
-        self.info.anchorClicked.connect(window.open_url)
-        self.info.setPlaceholderText('Select a business to view its saved details.')
-        body.addWidget(self.info, 2)
-        split.addWidget(content)
-        split.setSizes([340, 1100])
-        self.tables[0].selectionModel().selectionChanged.connect(self.show_details)
-        self.tables[0].doubleClicked.connect(self.open_maps)
+        for index in range(2):
+            self.apply_columns(index)
         for widget in (self.search, self.locations, self.since, self.until):
             widget.textChanged.connect(self.apply_filters)
         for widget in (self.minimum, self.maximum, self.review_min):
@@ -218,11 +248,57 @@ class ExtractedDataPage(QWidget):
             widget.currentIndexChanged.connect(self.apply_filters)
         for widget in self.contacts.values():
             widget.toggled.connect(self.apply_filters)
-        self.category_choices.itemChanged.connect(self.apply_filters)
+        self.category_filter.currentIndexChanged.connect(self.choose_category)
+        self.category_choices.itemChanged.connect(self.sync_categories)
         self.neighborhoods.itemChanged.connect(self.apply_filters)
+
+    def toggle_advanced(self, expanded):
+        self.advanced_panel.setVisible(expanded)
+        self.advanced_toggle.setText('Advanced filters ▾' if expanded else 'Advanced filters ▸')
+
+    def choose_category(self):
+        key = self.category_filter.currentData()
+        if key is None:
+            return
+        self.category_choices.blockSignals(True)
+        for i in range(self.category_choices.count()):
+            item = self.category_choices.item(i)
+            item.setCheckState(Qt.CheckState.Checked if key and item.data(Qt.ItemDataRole.UserRole) == key else Qt.CheckState.Unchecked)
+        self.category_choices.blockSignals(False)
+        self.apply_filters()
+
+    def sync_categories(self, *_):
+        selected = self.category_choices.checked()
+        self.category_filter.blockSignals(True)
+        if len(selected) > 1:
+            self.category_filter.setPlaceholderText(f'{len(selected)} categories selected')
+            self.category_filter.setCurrentIndex(-1)
+        else:
+            self.category_filter.setCurrentIndex(max(0, self.category_filter.findData(next(iter(selected), ''))))
+        self.category_filter.blockSignals(False)
+        self.apply_filters()
+
+    def apply_columns(self, index):
+        for i, field in enumerate(self.window.models[index].fields):
+            self.tables[index].setColumnHidden(i, field not in self.column_sets[index])
+
+    def use_all_columns(self):
+        index = self.tabs.currentIndex()
+        if index < 2:
+            self.column_sets[index] = set(self.window.models[index].fields)
+            self.apply_columns(index)
+            self.populate_columns()
 
     def populate_columns(self, *_):
         index = self.tabs.currentIndex()
+        if index > 1:
+            self.copy_button.setEnabled(False)
+            for button in self.export_buttons:
+                button.setEnabled(False)
+            return
+        self.copy_button.setEnabled(self.valid)
+        for button in self.export_buttons:
+            button.setEnabled(self.valid)
         fields = self.window.models[index].fields
         self.columns.blockSignals(True)
         self.columns.clear()
@@ -235,16 +311,16 @@ class ExtractedDataPage(QWidget):
 
     def change_columns(self, *_):
         index = self.tabs.currentIndex()
-        self.column_sets[index] = self.columns.checked()
-        for i, field in enumerate(self.window.models[index].fields):
-            self.tables[index].setColumnHidden(i, field not in self.column_sets[index])
+        if index < 2:
+            self.column_sets[index] = self.columns.checked()
+            self.apply_columns(index)
 
     def clear_categories(self):
         self.category_choices.blockSignals(True)
         for i in range(self.category_choices.count()):
             self.category_choices.item(i).setCheckState(Qt.CheckState.Unchecked)
         self.category_choices.blockSignals(False)
-        self.apply_filters()
+        self.sync_categories()
 
     def reset(self):
         widgets = [self.search, self.locations, self.since, self.until, self.minimum, self.maximum,
@@ -266,7 +342,7 @@ class ExtractedDataPage(QWidget):
                 widget.item(i).setCheckState(Qt.CheckState.Unchecked)
         for widget in widgets:
             widget.blockSignals(False)
-        self.apply_filters()
+        self.sync_categories()
 
     def update_data(self):
         counts, names, neighborhoods = Counter(), {}, Counter()
@@ -279,6 +355,14 @@ class ExtractedDataPage(QWidget):
             if row.get('neighborhood'):
                 neighborhoods[str(row['neighborhood']).strip().casefold()] += 1
         self.category_choices.populate([(key, f'{names[key]} ({counts[key]:,})') for key in sorted(names)])
+        entries = [('All categories', '')] + [(f'{names[key]} ({counts[key]:,})', key) for key in sorted(names)]
+        previous = [(self.category_filter.itemText(i), self.category_filter.itemData(i)) for i in range(self.category_filter.count())]
+        if entries != previous:
+            self.category_filter.blockSignals(True)
+            self.category_filter.clear()
+            for text, key in entries:
+                self.category_filter.addItem(text, key)
+            self.category_filter.blockSignals(False)
         self.neighborhoods.populate([(key, f'{key.title()} ({count:,})') for key, count in sorted(neighborhoods.items())])
         selected = self.batch.currentData()
         self.batch.blockSignals(True)
@@ -290,7 +374,11 @@ class ExtractedDataPage(QWidget):
         self.batch.blockSignals(False)
         if self.current:
             self.set_details(next((r for r in businesses if r.get('cid') == self.current.get('cid')), None))
-        self.apply_filters()
+        if self.review_dialog.record:
+            old = self.review_dialog.record
+            row = next((r for r in self.window.models[1].rows if (r.get('place_cid'), r.get('review_id')) == (old.get('place_cid'), old.get('review_id'))), None)
+            self.review_dialog.set_record(row, REVIEW_FIELDS)
+        self.sync_categories()
 
     def apply_filters(self, *_):
         since = until = None
@@ -302,15 +390,18 @@ class ExtractedDataPage(QWidget):
                 raise ValueError('Minimum rating must not exceed maximum rating.')
         except ValueError as exc:
             self.valid = False
+            self.error.show()
             self.error.setText(str(exc) + ' Correct the filters to view or export results.')
         else:
             self.valid = True
             self.error.clear()
+            self.error.hide()
         selected = self.category_choices.checked()
         neighborhoods = self.neighborhoods.checked()
         terms = [s.strip().casefold() for s in self.locations.text().split(';') if s.strip()]
         text = self.search.text().strip().casefold()
         batch = self.batch.currentData()
+        self.window.batch_id = batch
         cids = self.window.dashboard.history.cids(batch) if batch else None
         def accepts(row):
             if not self.valid:
@@ -350,9 +441,19 @@ class ExtractedDataPage(QWidget):
         self.proxies[1].predicate = lambda row: row.get('place_cid') in matching
         for proxy in self.proxies:
             proxy.refresh()
+        self.copy_button.setEnabled(self.valid and self.tabs.currentIndex() < 2)
         for button in self.export_buttons:
-            button.setEnabled(self.valid)
-        self.summary.setText(f'{self.proxies[0].rowCount():,} / {len(self.window.models[0].rows):,} businesses · {self.proxies[1].rowCount():,} associated reviews · Sort by clicking a column; Ctrl/Shift selects multiple rows')
+            button.setEnabled(self.valid and self.tabs.currentIndex() < 2)
+        active = []
+        if len(selected) > 1:
+            active.append(f'{len(selected)} categories')
+        for enabled, name in ((bool(terms), 'locations'), (bool(neighborhoods), 'neighborhoods'), (self.maximum.value() < 5, 'maximum rating'), (self.review_min.value() > 0, 'minimum reviews'), (self.status.currentIndex() > 0, 'status'), (bool(batch), 'batch'), (bool(self.since.text() or self.until.text()), 'discovery dates')):
+            if enabled:
+                active.append(name)
+        active += [f'has {field}' for field, box in self.contacts.items() if box.isChecked()]
+        self.active_filters.setText('Advanced filters active: ' + ', '.join(active))
+        self.active_filters.setVisible(bool(active))
+        self.summary.setText(f'{self.proxies[0].rowCount():,} / {len(self.window.models[0].rows):,} businesses · {self.proxies[1].rowCount():,} associated reviews · Click a row for details')
 
     def show_details(self, *_):
         rows = self.tables[0].selectionModel().selectedRows()
@@ -360,27 +461,42 @@ class ExtractedDataPage(QWidget):
             self.set_details(self.window.models[0].rows[self.proxies[0].mapToSource(rows[0]).row()])
 
     def set_details(self, row):
-        previous = self.current
-        self.current = row
-        if row is None:
-            self.info.clear()
-            self.details_html = None
+        self.current = self.window.current = row
+        self.details_dialog.set_record(row, BUSINESS_FIELDS)
+
+    def open_business_details(self, index):
+        if QApplication.keyboardModifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier):
             return
-        content = '<h3>' + html.escape(str(row.get('name') or 'Business')) + '</h3>'
-        content += ''.join(f'<p><b>{key.replace("_", " ").title()}</b><br>{html.escape(str(row[key])).replace(chr(10), "<br>")}</p>' for key in BUSINESS_FIELDS if row.get(key) is not None and row.get(key) != '')
-        same = previous and previous.get('cid') == row.get('cid')
-        if same and (content == self.details_html or self.info.textCursor().hasSelection()):
+        row = self.window.models[0].rows[self.proxies[0].mapToSource(index).row()]
+        self.set_details(row)
+        self.details_dialog.open_record(row, BUSINESS_FIELDS)
+
+    def open_review_details(self, index):
+        if QApplication.keyboardModifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier):
             return
-        position = self.info.verticalScrollBar().value()
-        self.info.setHtml(content)
-        self.details_html = content
-        self.info.verticalScrollBar().setValue(position if same else 0)
+        row = self.window.models[1].rows[self.proxies[1].mapToSource(index).row()]
+        self.review_dialog.open_record(row, REVIEW_FIELDS)
+
+    def refresh_business(self):
+        if self.current and self.current.get('cid'):
+            self.window.load_data(self.current['cid'])
+
+    def refresh_review(self):
+        row = self.review_dialog.record
+        if row and row.get('place_cid'):
+            self.window.load_data(row['place_cid'])
 
     def refresh_selected(self):
+        if self.tabs.currentIndex() == 1:
+            rows = self.tables[1].selectionModel().selectedRows()
+            if rows:
+                row = self.window.models[1].rows[self.proxies[1].mapToSource(rows[0]).row()]
+                self.window.load_data(row['place_cid'])
+                return
         if self.current:
-            self.window.load_data(self.current['cid'])
+            self.refresh_business()
         else:
-            self.window.statusBar().showMessage('Select a business on Extracted data first.')
+            self.window.statusBar().showMessage('Select a business or review on Explore first.')
 
     def open_maps(self, *_):
         if self.current:
@@ -388,6 +504,8 @@ class ExtractedDataPage(QWidget):
 
     def export_data(self, selected=False):
         index = self.tabs.currentIndex()
+        if index > 1:
+            return [], ()
         model, proxy, table = self.window.models[index], self.proxies[index], self.tables[index]
         positions = sorted(i.row() for i in table.selectionModel().selectedRows()) if selected else range(proxy.rowCount())
         fields = tuple(field for field in model.fields if field in self.column_sets[index])

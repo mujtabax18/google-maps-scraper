@@ -2,22 +2,78 @@
 import json
 import sys
 from pathlib import Path
-from PySide6.QtCore import QThread, Signal, QUrl
+from PySide6.QtCore import QThread, Signal, QUrl, Qt
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QPlainTextEdit,
-    QLineEdit, QPushButton, QComboBox, QApplication,
+    QLineEdit, QPushButton, QComboBox, QApplication, QGroupBox, QScrollArea,
 )
 from .planning import browser_prompt, validate_plan, openai_response
 
 
 class SettingsPage(QWidget):
+    open_url = Signal(str)
+    load_area_data = Signal()
     def __init__(self, preferences):
         super().__init__()
         self.preferences = preferences
-        layout = QVBoxLayout(self)
-        title = QLabel('Optional AI settings')
+        outer = QVBoxLayout(self)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        scroll.setWidget(content)
+        outer.addWidget(scroll)
+        title = QLabel('Settings')
         title.setObjectName('title')
         layout.addWidget(title)
+        map_box = QGroupBox('Maps and optional data providers')
+        map_form = QFormLayout(map_box)
+        map_hint = QLabel('The map picker uses OpenStreetMap with free Photon location search. No key is needed.\nStart extraction always uses the existing scraper. Optional comparison sources are configured here only.')
+        map_hint.setWordWrap(True)
+        map_form.addRow(map_hint)
+        from .area_workspace import SAVED, OSM, GOOGLE
+        self.provider_source = QComboBox()
+        for name in (SAVED, OSM, GOOGLE):
+            self.provider_source.addItem(name, name)
+        saved_source = str(preferences.value('maps/data_source', SAVED))
+        self.provider_source.setCurrentIndex(max(0, self.provider_source.findData(saved_source)))
+        map_form.addRow('Area research data', self.provider_source)
+        self.google_box = QGroupBox('Google Places API (optional, paid)')
+        google_form = QFormLayout(self.google_box)
+        self.google_key = QLineEdit()
+        self.google_key.setEchoMode(QLineEdit.EchoMode.Password)
+        self.google_key.setPlaceholderText('Session only; never saved')
+        google_form.addRow('Google API key', self.google_key)
+        self.google_type = QLineEdit()
+        self.google_type.setPlaceholderText('Optional: restaurant, dentist, cafe')
+        google_form.addRow('Place type', self.google_type)
+        paid_hint = QLabel('Enable Places API (New) and billing. Loading comparison data makes one paid request, at most 20 results. Keys and responses stay in memory; no automatic requests or retries.')
+        paid_hint.setWordWrap(True)
+        google_form.addRow(paid_hint)
+        google_docs = QPushButton('Google API setup guide ↗')
+        google_docs.clicked.connect(lambda: self.open_url.emit('https://developers.google.com/maps/documentation/places/web-service/get-api-key'))
+        google_form.addRow(google_docs)
+        clear_google = QPushButton('Clear session Google key')
+        clear_google.clicked.connect(self.google_key.clear)
+        google_form.addRow(clear_google)
+        map_form.addRow(self.google_box)
+        self.osm_hint = QLabel('OpenStreetMap observations use a free Overpass query for the chosen area. No API key is required. Coverage is incomplete and public services may be unavailable or rate limited.')
+        self.osm_hint.setWordWrap(True)
+        map_form.addRow(self.osm_hint)
+        self.load_comparison = QPushButton('Load comparison data for selected area')
+        self.load_comparison.clicked.connect(lambda: self.load_area_data.emit())
+        map_form.addRow(self.load_comparison)
+        save_map = QPushButton('Save data-source preference')
+        save_map.clicked.connect(lambda: self.preferences.setValue('maps/data_source', self.provider_source.currentData()))
+        map_form.addRow(save_map)
+        self.map_message = QLabel('Choose your area from Start → Choose area on map.')
+        self.map_message.setWordWrap(True)
+        self.map_message.setTextFormat(Qt.TextFormat.PlainText)
+        map_form.addRow(self.map_message)
+        layout.addWidget(map_box)
+        self.provider_source.currentIndexChanged.connect(self.update_provider_controls)
+        self.update_provider_controls()
+        layout.addWidget(QLabel('Optional AI planning'))
         hint = QLabel('AI prepares search text only. Manual extraction and browser copy/paste work without an API key.\nOpenAI API calls may incur charges. Only your planning request and schema are sent, not your saved businesses.\nAPI keys stay in memory for this session or come from OPENAI_API_KEY; they are never saved in preferences or history.')
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -51,6 +107,14 @@ class SettingsPage(QWidget):
         hint.setWordWrap(True)
         layout.addWidget(hint)
         layout.addStretch()
+
+    def update_provider_controls(self):
+        from .area_workspace import SAVED, OSM, GOOGLE
+        source = self.provider_source.currentData()
+        self.google_box.setVisible(source == GOOGLE)
+        self.osm_hint.setVisible(source == OSM)
+        self.load_comparison.setEnabled(source != SAVED)
+        self.load_comparison.setText('Load comparison data (paid, up to 20)' if source == GOOGLE else 'Load comparison data for selected area')
 
     def save(self):
         url = QUrl(self.browser.text().strip())
@@ -94,7 +158,7 @@ class PlannerPage(QWidget):
         title = QLabel('Paste GPT’s reply and start')
         title.setObjectName('title')
         layout.addWidget(title)
-        hint = QLabel('Already have a search plan? Paste it below and click Start searches. Your searches are checked and saved automatically.\nUses the extraction settings from Explore. You can stop the searches from the progress page.')
+        hint = QLabel('Already have a search plan? Paste it below and click Start searches. Your searches are checked and saved automatically.\nUses the extraction settings from Start → Advanced. You can stop the searches from the progress page.')
         hint.setWordWrap(True)
         layout.addWidget(hint)
         self.response = QPlainTextEdit()

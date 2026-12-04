@@ -1,5 +1,84 @@
 # Changelog
 
+## Unified Explore with optional advanced filters — 2026-12-04
+
+- Merged Extracted data into Explore and removed the duplicate tab/filter pipeline.
+  Kept basic search/category/rating visible, with advanced filters and export-column
+  choices hidden until requested. Active advanced filters remain visible in a summary.
+- Made the table occupy most of the page, with useful default columns. Business
+  and review row clicks/Enter open separate details dialogs; Ctrl/Shift-click keeps
+  multi-row selection. Details preserve scrolling and active copy selections.
+- Preserved manual/scoped refresh, exact categories, associated-review filtering,
+  combined filters, batch/date filters, sorting and CSV/TSV/JSON/HTML exports.
+  All fields remain available in dialogs and optional column/export controls.
+- Updated offline regressions, documentation and fictional Light/Dark screenshots.
+
+## Browser link string compatibility — 2026-12-04
+
+- Fixed an AttributeError when opening map attribution, policy, Settings or area
+  result links emitted as strings. The shared browser helper now normalizes both
+  strings and Qt URLs before validation and OS dispatch.
+- Added mocked dispatch and GUI signal regressions; non-web links remain rejected.
+
+## Simple Start map dialog and provider settings — 2026-12-04
+
+- Added Choose area on map on Start: automatically loaded native OSM map,
+  location search, click/drop or drag pin, map dragging, wheel/pointer zoom,
+  double-click zoom, keyboard navigation and radius controls, with no coordinates.
+- Map confirmation returns to Start without starting extraction; Cancel preserves
+  the prior selection. Required attribution remains compact and visible, with a
+  small lower-left information icon for policy/privacy tooltip and links.
+- Moved optional OSM/paid Places source selection, keys and explicit provider-data
+  requests into Settings. Area research now focuses on results/statistics; ordinary
+  extraction continues through the existing scraper. No automatic paid requests.
+- Updated offline interaction/regression tests, user guides and both theme captures.
+
+## Remove fictional area picker — 2026-12-04
+
+- Removed the dummy Area picker tab, fictional road-map fixture, obsolete tests,
+  screenshots and current user-guide references at the owner's request.
+- Retained Area research, real OSM maps, radius analysis, business pins and the
+  separate fictional-data demo. Moved reusable radius geometry into its own module.
+
+## Area research and optional paid Places — 2026-12-04
+
+- Added a native OpenStreetMap view with explicit tile loading, bounded downloads,
+  seven-day tile cache, clickable center/radius and business pins from OSM.
+- Added explicit free Photon location lookup, bounded/cached session searches,
+  and Overpass commercial-feature queries; no embedded browser or typeahead.
+- Added saved-data distance filtering, stable-ID deduplication, missing-coordinate
+  counts, exact categories, pin/row selection, descriptive statistics and ten
+  in-memory comparison observations, with separate business/statistics views.
+- Kept the existing scraper as default. A GUI-only grid-center adapter prepares
+  extraction using the chosen circle; viewports may return outside-circle records.
+- Added optional paid Nearby Search with session-only keys, explicit requests,
+  attribution and a visible 20-result sample limit. Google results are separated
+  from OSM maps, without persistence or exports.
+- Preserved manual/scoped refresh, the offline fictional picker, themes, upstream
+  sources/CLI and optional Qt. Added offline regressions and fictional screenshots.
+
+## Offline native area picker — 2026-12-04
+
+- Added Area picker with a bundled fictional district drawn entirely in Qt,
+  click/keyboard center selection, radius in kilometres and a circle preview.
+- Added inline radius validation, reset, a scale bar, equal map scale on resize,
+  and an explicit notice when the preview extends beyond the fixture.
+- Kept this selection separate from grid extraction and saved-data filters.
+  Added no network provider, browser widget, dependency or core scraper change.
+- Added offline input/geometry/integration tests and Light/Dark screenshots.
+- Stopped at the picker milestone; business pins and area statistics remain pending.
+
+## Simpler start and Linux launch — 2026-12-04
+
+- Added Start with Category, Location, and Start extraction; existing extraction
+  options are collapsed under Advanced with their defaults and behavior preserved.
+- Added a Linux launcher that creates the optional GUI environment on first use
+  and reuses it on later launches without activation or unnecessary installation.
+- Added a temporary fictional demo shared with screenshot generation, with
+  extraction and AI disabled. Kept the original scraper and Qt-free CLI unchanged.
+- Updated launch/user guides, offline regressions and Light/Dark screenshots.
+- Scoped this work to the requested first session; no map or later roadmap work.
+
 ## Legal and responsible-use documentation — 2026-12-04
 
 - Linked source terms, software and data licenses, and user responsibilities for

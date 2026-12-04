@@ -425,3 +425,498 @@ account of extracting more than 600 business listings in one day without issues.
   of the owner's account, or legal review was performed.
 - The owner subsequently requested a local commit of these documentation changes
   and explicitly excluded the roadmap PDF. No publication was requested.
+
+
+## 2026-12-04 — Session 1: simpler entry and Linux launch
+
+**Human direction:** Implement the simple category/location/action entry, move
+technical extraction controls under Advanced without changing their behavior,
+verify setup and repeat launch on one platform, keep Qt optional, use fictional
+demo records, update docs, and stop after this session. The supplied roadmap PDF
+was read as context, not as authorization to implement its later sessions.
+**AI identity:** OpenAI Codex, identified by this session's instructions as based
+on GPT-6; exact deployed model identifier unavailable. Human direction and
+AI-generated implementation remain separate; no independent review is claimed.
+
+- Added Start as the initial page with Category, Location and Start extraction.
+  Free search, coverage, enrichment, repeat-search, worker/page/grid/language/
+  country/proxy controls now live under collapsed Advanced. Defaults, validation,
+  free-query override, CLI arguments, stop/resume and manual refresh are retained.
+  Hiding Advanced does not reset values. Existing browsing/planning pages remain;
+  navigation uses page objects to avoid shifted tab-index errors.
+- Added optional Linux `launch-gui.sh`: create `.venv`, install GUI requirements
+  on first use, reuse it on repeat launch, retry after failed installation, and
+  reinstall when requirements change or dependency imports fail. Base CLI
+  dependencies, entry points and scraper source were not changed.
+- Added `gui.py --demo` via the GUI main function, sharing fictional fixture
+  generation with screenshots. Eight businesses and one review live in temporary
+  SQLite files; extraction/AI/database switching are disabled in this mode.
+  The normal Start page can open it in a separate process. No user database was
+  opened for tests, screenshots or launch verification.
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`:
+  final run **31 tests in 55.956 seconds; 30 passed, one optional MCP SDK test
+  skipped**. The first 29-test run exposed the scroll test's assumption that
+  Explore was initially visible; it now opens Explore before checking scrolling.
+  One overlapping intermediate run ended with exit 143 and was superseded by
+  the complete final run. New regressions cover initial controls, collapsing
+  Advanced without changing defaults/custom arguments, and the demo's data and
+  extraction guards. Existing tests still cover manual refresh and stop behavior.
+- `QT_QPA_PLATFORM=offscreen ./launch-gui.sh --demo --smoke-test` passed on Linux
+  with Python 3.14.10 using the existing environment; a second invocation passed
+  without installing packages. The smoke option loads the demo, checks eight
+  businesses/one review, closes the window and exits zero.
+- For clean setup, copied only launcher, GUI/scraper source and requirements into
+  a new temporary checkout without a virtual environment. Ran
+  `QT_QPA_PLATFORM=offscreen bash "$(cat /tmp/maps-clean-launch-location)/launch-gui.sh" --demo --smoke-test`.
+  Initial sandboxed downloads failed DNS; rerunning with network permission
+  installed dependencies into the isolated `.venv` and reported
+  `Fictional demo startup: OK` (exit 0). Then
+  `QT_QPA_PLATFORM=offscreen PIP_NO_INDEX=1 bash "$(cat /tmp/maps-clean-launch-location)/launch-gui.sh" --demo --smoke-test`
+  passed (exit 0), with no installation message. These checks invoked the launcher
+  from outside its copied project directory.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py` regenerated
+  fourteen fictional-data screenshots. Inspected Start, expanded Advanced and
+  Explore in Light and Dark. The other pages include the updated navigation.
+- `python -m compileall -q desktop_gui tests scripts/capture_screenshots.py`,
+  `bash -n launch-gui.sh`, and `git diff --check` passed. A Python import/argument
+  parsing check with PySide6 and MCP deliberately blocked passed without running
+  extraction. `git diff --exit-code -- google_maps_scraper main.py requirements.txt pyproject.toml LICENSE config .github`
+  passed, confirming no changes to these preserved paths.
+- Affected: desktop_gui/{app,planner_ui,demo}.py, launch-gui.sh,
+  tests/test_desktop_gui.py, scripts/capture_screenshots.py, fourteen screenshot
+  PNGs, README.md, GUI_README.md, CHANGELOG.md and this log. No commit, push,
+  hosted automation or roadmap PDF changes/staging were requested or performed.
+- Limits: startup and widgets checked with Qt offscreen on Linux, not physical
+  desktop interaction, Windows/macOS, live Google extraction, paid API calls,
+  actual OS-browser launching or an AI host. Browser/API checks remain mocked.
+
+**Handoff:** Session 1 is complete. Later roadmap work (native map/radius picker,
+distance-filtered pins and statistics/comparison) remains pending and requires a
+new user request. Suggested next prompt: “Follow AGENTS.md. Implement Session 2
+only: a native Qt map picker with clickable center, radius and circle preview,
+using an offline fixture. Keep external links in the OS browser. Verify invalid
+inputs and radius changes. Stop after that session.” No continuation is scheduled.
+
+## 2026-12-04 — Session 2: offline native Qt area picker
+
+**Human direction:** Add a native Qt map picker with clickable center, radius in
+kilometres and circle preview, starting with an offline fixture. Add a provider
+seam only if needed for the next milestone, preserve external OS-browser links,
+verify radius changes/invalid inputs, follow AGENTS.md and stop after this session.
+**AI identity:** OpenAI Codex, identified by this session's instructions as based
+on GPT-6; exact deployed model identifier unavailable. The user directed the work;
+implementation and verification were AI-assisted, without an independent review
+or audit claim.
+
+- Preserved the uncommitted Session 1 implementation, documentation and screenshots
+  found at the start of this session. The untracked roadmap PDF remains untouched.
+- Added Area picker in both normal and demo windows, using QWidget/QPainter and
+  bundled, original fictional roads/park/lake geometry under the repository's MIT
+  license. No browser widget, tile download, geocoder, provider, dependency or
+  upstream scraper/CLI change. No provider abstraction is needed for the next
+  milestone's local record filtering; the page exposes a small AreaSelection value
+  and selection_changed signal for reuse.
+- Left-click selects a center; arrows move it 0.25 km and Home recenters it.
+  Reset restores the center and 2 km radius. Center coordinates are synthetic
+  latitude/longitude around 0°, 0°; the 24 × 16 km schematic is not a real-world map.
+  A spherical constant-distance ring is projected locally with equal east/north
+  display scale, a north indicator and 2 km scale bar. Edge overflow is clipped
+  with an explicit summary notice; resizing preserves the selected geometry.
+- Radius accepts 0.1–5 km with live validation. Empty/nonnumeric/nonfinite/zero/
+  negative/out-of-range input hides the ring and emits no valid selected area,
+  preserving the chosen center. Correcting the value restores the preview.
+  Invalid direct center/radius setters reject changes. Keyboard focus is visible.
+- Picker changes do not start extraction, reload or filter business data, alter
+  Start's grid radius, or dispatch external links. Existing Maps/website dispatch
+  remains unchanged through the OS browser. Added no periodic data refresh.
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`:
+  final run **39 tests in 64.299 seconds; 38 passed, one optional MCP SDK test
+  skipped**. New checks cover clicks, ignored margin/right clicks, keyboard/bounds,
+  radius changes and signals, invalid values/recovery, spherical ring distance,
+  resize scale, both theme renderings, and separation from extraction/data refresh.
+- The initial full-suite attempt was interrupted with exit 143 before completion.
+  It also exposed an overly strict exact-equality assertion for a pixel round trip
+  (residual about 9e-16 km); changed it to a floating-point tolerance. The focused
+  `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -p test_area_picker.py -v`
+  then passed all seven picker tests in 0.133 seconds. The complete final run above
+  supersedes that incomplete attempt and includes the subsequent center-preservation
+  assertion and focus/fixture-bounds refinements.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: regenerated
+  sixteen screenshots using a temporary fictional database, including Area picker
+  in Light and Dark; inspected both new map screenshots. Existing captures include
+  the new navigation tab. PNGs contain no text/EXIF metadata chunks.
+- `QT_QPA_PLATFORM=offscreen python gui.py --demo --smoke-test`: exit 0,
+  `Fictional demo startup: OK`. This uses only the temporary demo database.
+- `python -m compileall -q desktop_gui tests scripts/capture_screenshots.py` and
+  `git diff --check` passed. Local Markdown link targets resolve. A Python CLI
+  import/argument parsing check with PySide6/MCP deliberately blocked passed,
+  without extraction. `git diff --exit-code -- google_maps_scraper main.py gui.py requirements.txt requirements-gui.txt pyproject.toml LICENSE config .github`
+  passed, confirming those preserved paths are unchanged.
+- Affected this session: desktop_gui/{area_picker,map_fixture,app}.py,
+  tests/{test_area_picker,test_desktop_gui}.py, scripts/capture_screenshots.py,
+  sixteen screenshot PNGs, README.md, GUI_README.md, CHANGELOG.md and this log.
+  No user database, scraped data, exports, credentials or private machine paths
+  were added. No staging, commit, push or hosted automation was performed.
+- Limits: offline Linux/Python 3.14.10/Qt offscreen verification only, not physical
+  desktop interaction or Windows/macOS. No live scraping, actual browser launch,
+  API/provider call or third-party AI host verification. The fixture is fictional,
+  the spherical circle is a preview, and no real map source has been selected.
+
+**Handoff:** Session 2 is complete. Business pins, distance-filtered matching rows,
+missing-coordinate handling, statistics and comparison remain pending. Suggested
+next prompt: “Follow AGENTS.md. Implement Session 3 only: use fictional or authorized
+local records with source information; filter by distance, deduplicate stable IDs,
+show matching pins/table and a missing-coordinates count, and synchronize pin/row
+selection. Test inside, boundary, outside, duplicate and missing-coordinate cases.
+Stop after that session.” No continuation is scheduled.
+
+## 2026-12-04 — Area research, source separation and optional paid Places
+
+**Human direction:** Make location/radius selection easier; add free OpenStreetMap
+viewing, business pins and descriptive area statistics/comparisons for users to
+interpret. The owner clarified: keep the existing scraper as default and also
+provide an easy optional paid Google Places connection. This authorizes connecting
+the chosen area to extraction, superseding the earlier picker-only stopping point.
+**AI identity:** OpenAI Codex, identified by these session instructions as based on
+GPT-6; exact deployed model identifier unavailable. Requirements and direction are
+human; implementation and checks are AI-assisted. No independent review claimed.
+
+- Preserved the existing uncommitted Start/launcher/demo/offline-picker work and
+  the untracked roadmap PDF. Added Area research with separate Businesses / map
+  and Statistics / compare areas views, without replacing the old fictional picker.
+- Native Qt Mercator map supports center clicks, zoom/pan, spherical radius ring,
+  OSM pins and synchronized pin/row selection. Real tiles require explicit Load
+  OpenStreetMap; only visible tiles are requested, at most four concurrently,
+  with a seven-day disk cache under the OS cache directory and bounded memory cache.
+  No embedded browser, tile prefetch or offline pack. Attribution remains visible.
+- Added explicit bounded Photon city/neighborhood lookup with session caching,
+  one-second UI cooldown and no typeahead. Added an explicit Overpass commercial
+  feature query with bounded radius/time/response size; partial responses fail
+  rather than appearing as complete counts. Queries/responses stay out of logs.
+- Added analysis of the manually loaded SQLite snapshot: spherical distance with
+  inclusive boundary, stable-ID deduplication, missing/invalid-coordinate and
+  outside counts, exact case-insensitive comma-separated categories, density,
+  mean business rating/sample size, review total and missing-value counts.
+  Statistics/comparisons describe observations; no automatic opportunity,
+  saturation, demand or profitability verdict. Ten comparison summaries stay in
+  memory, retaining source/category/area and provider fetch time or snapshot label.
+- Added GUI-only area_search adapter and runner prefix, supplying chosen center
+  bounds to upstream grid planning without modifying any original scraper source.
+  Preparing an area only fills Start. Starting extraction remains explicit;
+  upstream viewports cover a square and can return records outside the circle.
+  Ordinary CLI/grid behavior remains unchanged when no GUI area prefix is used.
+  AI plans clear area mode to use their own locations. Manual/scoped refresh and
+  the absence of completion-time/periodic database reload are preserved.
+- Added optional Google Nearby Search (New), session-only masked key, setup link,
+  optional place type, explicit paid request and visible 20-result sample limit.
+  Google records never appear on the OSM map; paid responses/keys are not persisted
+  or exported. Google and provider attribution accompany results. Error messages
+  omit raw bodies/keys. Closing waits for provider/location workers before release.
+  Demo mode disables both free/paid provider requests and extraction.
+- Read the Postman API simulation skill; chose unittest checks of local request,
+  response, error and GUI behavior using HTTP-boundary doubles. No Postman service,
+  workspace upload or transport simulation was created or claimed. Consulted
+  primary provider documentation for Nearby Search/attribution, OSM tile policy,
+  Photon service/API and Overpass limits. References are linked in GUI_README.md.
+- Initial focused geographic tests exposed a Mercator longitude round-trip error;
+  corrected it before the complete test run. An initial CLI import check used the
+  wrong argparse attribute (`cmd` rather than `command`); corrected the check and
+  verified optional Qt/MCP imports remain unnecessary for CLI parsing.
+- Initial complete `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`:
+  **50 tests in 102.376 seconds; 49 passed, one optional MCP SDK test skipped**.
+  Subsequent location-lookup/refresh regressions and attribution refinements are
+  covered by the final full run recorded below.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: regenerated
+  twenty fictional-data screenshots (including both new research/statistics views).
+  Inspected the final Light and Dark research/statistics images; changed the first
+  crowded layout into separate business/statistics views. Demo coordinates are
+  synthetic points belonging to the fictional fixture; no real provider tiles,
+  personal database, scraped record or paid response enters screenshots.
+- `QT_QPA_PLATFORM=offscreen python gui.py --demo --smoke-test`: exit 0,
+  `Fictional demo startup: OK`. Python compilation, local README/guide/changelog
+  target checks and `git diff --check` passed. CLI parsing with Qt/MCP blocked
+  passed. Preserved-path diff for google_maps_scraper, main.py, gui.py, base/GUI
+  requirements, pyproject.toml, LICENSE, config and .github is empty.
+- Affected: desktop_gui/{area_analysis,area_search,area_workspace,geographic_map,
+  map_providers,runner,app,demo}.py; tests/{test_area_research,test_desktop_gui}.py;
+  scripts/capture_screenshots.py; fictional screenshot PNGs; README.md,
+  GUI_README.md, CHANGELOG.md and this log. No staging, commit, push or hosted
+  automation performed. Existing unrelated edits and roadmap PDF remain intact.
+- Limitations: Linux/Qt offscreen only. No physical desktop, Windows/macOS, live
+  scraping, live tiles/geocoding/Overpass, actual browser launch or paid Google
+  request tested. Mocked tests establish local contracts, not provider availability
+  or permissions. OSM coverage is selective; distinct OSM feature IDs can represent
+  one real business, and way/relation centers are representative points. No feature
+  guarantees complete business counts. Provider terms and ODbL remain applicable.
+
+Final verification for this change:
+
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`:
+  **52 tests in 106.909 seconds; 51 passed, one optional MCP SDK test skipped**.
+  This run includes the final location lookup, attribution and refresh changes.
+- Focused area suite: `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -p test_area_research.py -v`:
+  **12 tests passed in 0.246 seconds**. HTTP/provider boundaries remain mocked.
+- All twenty screenshot PNGs contain no text/EXIF metadata chunks. Final
+  `git diff --check` passed. No staging or publication was performed.
+
+## 2026-12-04 — Remove the dummy Area picker
+
+**Human direction:** After confirming that Area picker was the fictional offline
+preview, the owner requested its removal. Area research remains the real map,
+location/radius selection, business-pin and statistics workspace.
+**AI identity:** OpenAI Codex, identified by this session's instructions as based
+on GPT-6; exact deployed model identifier unavailable. Human direction is separate
+from generated implementation; no independent review or audit claimed.
+
+- Removed the Area picker tab/Window attribute, its native fictional road-map UI,
+  map_fixture.py, obsolete picker interactions/integration tests and the two
+  dedicated picker screenshots. Removed its current README/user-guide references
+  and screenshot-generation entry. Preserved historical changelog/log entries.
+- Moved reusable AreaSelection, radius validation and spherical ring coordinates
+  into desktop_gui/area_geometry.py. Updated Area research, analysis, providers,
+  geographic map, demo and tests to import the shared geometry. The separate
+  fictional-data demo remains available for safe screenshots and exploration.
+- Retained a geometry regression for invalid radii and spherical ground distance;
+  added assertions that the dummy tab and Window attribute are absent. Kept all
+  real-map/provider/analysis and original-scraper behavior unchanged.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: regenerated
+  eighteen screenshots with the temporary fictional database; inspected Area
+  research in both Light and Dark with the dummy navigation tab absent. All
+  eighteen PNGs contain no text/EXIF metadata chunks.
+- `python -m compileall -q desktop_gui tests scripts/capture_screenshots.py` and
+  `git diff --check` passed. README/guide/changelog local link targets resolve.
+  Searches found no remaining runtime imports or current-guide references to the
+  removed picker. The preserved scraper/CLI/license/dependency/config/workflow
+  paths have no diff. No live services, user records or credentials were used.
+- Affected: desktop_gui/{app,area_geometry,area_analysis,area_workspace,
+  geographic_map,map_providers,demo}.py; removed desktop_gui/{area_picker,
+  map_fixture}.py and tests/test_area_picker.py; tests/{test_area_research,
+  test_desktop_gui}.py; scripts/capture_screenshots.py; screenshots; README.md,
+  GUI_README.md, CHANGELOG.md and this log. Existing unrelated work and roadmap
+  PDF are preserved. No staging, commit, push or hosted automation performed.
+- Final `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`:
+  **45 tests in 95.298 seconds; 44 passed, one optional MCP SDK test skipped**.
+  Offline Linux/Qt checks only; no live scraping, provider calls, browser launch
+  or Windows/macOS validation. Final `git diff --check` passed.
+
+## 2026-12-04 — Simple Start map dialog and provider controls in Settings
+
+**Human direction:** Make the flow user friendly: open a full interactive
+OpenStreetMap dialog from Start, search/zoom/place a pin, adjust kilometres without
+coordinate fields, and return to the existing scraper. Remove front-page OSM and
+paid API controls; configure provider choices and keys in Settings. Use a small
+left-side information icon with a hover tooltip for policies and attribution.
+**AI identity:** OpenAI Codex, identified by this session's instructions as based
+on GPT-6; exact deployed model identifier unavailable. Requirements are human;
+implementation and recorded checks are AI-assisted, without an independent review.
+
+- Added map_selection.py with a window-modal native Qt dialog opened by Start's
+  Choose area on map button. Opening it loads visible OSM tiles automatically;
+  this changes the earlier separate Load map step as explicitly requested.
+  The dialog offers explicit location search/results, map zoom, pin and radius,
+  Cancel and Use this area. No coordinate, provider, API-key or business-fetch
+  fields/buttons appear there. Confirmation fills a human-readable location and
+  radius on Start, without starting extraction or querying paid/OSM business APIs.
+  Cancel preserves previously accepted Start state. Invalid pole/date-line areas
+  cannot be confirmed. The fictional demo remains offline.
+- Separated the geographic map viewport from its selected pin. Added drag-to-pan
+  without moving the pin, pin dragging/click placement, mouse-wheel zoom anchored
+  at the pointer, double-click zoom, +/− controls and keyboard pan/zoom/select/home.
+  Search centers the map and selects the first result, with alternatives available.
+  Public location lookups remain explicit, bounded/cached and outside the UI thread;
+  canceled/hidden-dialog results do not change the selected pin. Dialog shutdown
+  stops tile downloads; final app shutdown waits for outstanding location workers.
+- Added a small lower-left information icon with hover details and a policy/privacy
+  menu. Retained compact, linked, visible OpenStreetMap attribution beside it:
+  the provider policy requires visible attribution and prohibits hiding it behind
+  toggles. This limited departure from icon-only attribution was stated in the
+  initial progress update. Reference checked:
+  https://operations.osmfoundation.org/policies/tiles/ . Link colors are adapted
+  to Light/Dark palettes. External links still use the OS browser.
+- Reworked Area research into result/category/statistics/comparison views only.
+  It uses Start's selected area, with no coordinate inputs or provider-choice or
+  fetch buttons. Kept saved/scoped refresh, source-aware statistics, provider limits,
+  stale-request rejection and ten in-memory comparisons. OSM/demo business pins
+  can be passed into the map dialog; Google records are never plotted on OSM.
+- Moved optional source selection, Google session key/type, provider setup links
+  and explicit comparison-data requests into a scrollable Settings page. Saved
+  source remains the default. Selecting/changing a provider or entering a key
+  makes no request. Start always runs the existing scraper. Only the source choice
+  may be saved as a preference; keys/responses remain in memory and keys clear on
+  close. AI plans clear map mode and its Start hint before using their own locations.
+- Replaced obsolete workspace-control tests with dialog interaction, source/key
+  settings, cancellation, stale-results and no-front-page-provider regressions.
+  Focused `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -p test_area_research.py -v`:
+  **16 tests passed in 0.163 seconds**. Initial desktop-only regression run:
+  `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -p test_desktop_gui.py -v`:
+  **22 passed in 80.183 seconds** before the final dialog-routing test was added.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: regenerated
+  twenty fictional-data captures including both map dialog themes. Inspected Light
+  and Dark dialog captures, Start and Settings. No user database, live map tiles,
+  live geocoding, scraped record or paid API response is used in captures.
+- `QT_QPA_PLATFORM=offscreen python gui.py --demo --smoke-test`: exit 0,
+  `Fictional demo startup: OK`. `python -m compileall -q desktop_gui tests scripts/capture_screenshots.py`
+  and `git diff --check` passed. Current documentation links resolve. CLI parsing
+  with Qt/MCP imports deliberately blocked passed; preserved scraper/CLI/license/
+  dependency/config/workflow paths have no diff.
+- Affected: desktop_gui/{map_selection,geographic_map,area_workspace,planner_ui,
+  app}.py; tests/{test_area_research,test_desktop_gui}.py;
+  scripts/capture_screenshots.py; fictional screenshots; README.md, GUI_README.md,
+  CHANGELOG.md and this log. Existing unrelated work and roadmap PDF are preserved.
+  No staging, commit, push or hosted automation performed.
+- Limits: Linux/Qt offscreen only. Provider contracts and browser dispatch are
+  mocked; no live tiles/geocoding/Overpass, Google extraction, paid Google request,
+  physical desktop, Windows/macOS or actual browser launch was validated. The
+  dialog uses OSM raster tiles and Photon search, not Google Maps' full feature set.
+  Scraper viewports can still return listings beyond the selected circle.
+
+Final full verification:
+
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`:
+  **49 tests in 92.772 seconds; 48 passed, one optional MCP SDK test skipped**.
+  Includes dialog acceptance/cancellation, readable Start state, no automatic
+  extraction/database reload, provider routing solely through Settings, and
+  existing extraction/refresh/export/theme regressions.
+- All twenty screenshot PNGs lack text/EXIF metadata chunks. Final
+  `git diff --check` passed. No staging or publication performed.
+
+## 2026-12-04 — Fix string URLs in browser dispatch
+
+**Human direction:** Fix the reported AttributeError caused by calling scheme()
+when a map/settings link reaches the browser helper as a string.
+**AI identity:** OpenAI Codex, identified by this session's instructions as based
+on GPT-6; exact deployed model identifier unavailable. The owner reported and
+requested the fix; implementation and verification are AI-assisted.
+
+- The new map, Settings and area-result signals emit strings, while the original
+  browser helper expected QUrl. Normalize either supported input to QUrl at the
+  helper boundary before checking its scheme and invoking OS dispatch. Retained
+  the existing GIO/xdg-open/native Qt choices and rejection of non-web schemes.
+- Added string-input checks for Linux/native dispatch and rejection, plus a GUI
+  regression that emits attribution, policy-menu, Settings and area-result links
+  through Window.open_url and confirms QUrl reaches the mocked browser boundary.
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -p test_browser.py -v`:
+  **5 tests passed in 0.013 seconds**. No actual browser was opened.
+- `python -m compileall -q desktop_gui/browser.py tests/test_browser.py tests/test_desktop_gui.py`
+  and `git diff --check` passed. No appearance change, so screenshots were not
+  regenerated. User documentation controls/behavior are unchanged.
+- Affected: desktop_gui/browser.py, tests/{test_browser,test_desktop_gui}.py,
+  CHANGELOG.md and this log. Preserved existing uncommitted work, original scraper,
+  CLI, private local data and roadmap PDF. No staging, commit, push or hosted
+  automation performed. Checks are Linux/Qt offscreen with mocked browser dispatch;
+  no physical browser launch or Windows/macOS validation is claimed.
+- Final `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`:
+  **51 tests in 106.351 seconds; 50 passed, one optional MCP SDK test skipped**.
+  The map/Settings/area string-signal regression passed with all four links
+  reaching the mocked native browser handler as QUrl objects. Final
+  `git diff --check` passed. Actual browser launching remains untested.
+
+## 2026-12-04 — Merge Extracted data into Explore; on-demand details dialogs
+
+**Human direction:** Merge Extracted data into Explore, present simple controls
+before advanced options, make the table occupy most of the screen, and open
+record details in a dialog when the user clicks a row. This explicitly replaces
+previously separate browsing pages and the inline full-width details panel.
+**AI identity:** OpenAI Codex, identified by this session's instructions as based
+on GPT-6; exact deployed model identifier unavailable. Human direction is separate
+from generated implementation and verification; no independent review claimed.
+
+- Replaced the two browsing/filter pipelines with desktop_gui/explore.py and one
+  Explore tab over the same manually loaded models. Removed extracted_data.py,
+  its navigation entry and its two dedicated screenshots. Start's fictional-demo
+  action now opens Explore. Updated batch navigation and database switching to
+  use the unified filter state; there are no hidden duplicate browsing models.
+- Basic controls show business search, exact counted category and minimum rating.
+  Advanced filters are hidden initially and expand into a scrollable sidebar:
+  multiple categories/any/all, location/neighborhood, maximum rating, review count,
+  contact requirements, status, batch, UTC discovery dates and column/export
+  options. Collapsing retains values, with active advanced filters summarized.
+  Single/multiple category controls synchronize; All categories remains available.
+  Associated reviews inherit every business filter from the merged workspace,
+  replacing the legacy Explore's independent review-filter interpretation.
+- The table uses more than 70% of the page height in the default regression case.
+  A few useful columns appear initially, with address/review text stretching into
+  available space. All fields remain in details dialogs and optional column
+  choices; Use all fields for this table restores full exports. Export menu keeps
+  matching/selected actions together; CSV is default, with TSV/JSON/HTML available
+  in advanced options. Preserved sorting, clipboard, export escaping/spreadsheet
+  protection and database/history/active-output overwrite guards.
+- Added details.py with business and review dialogs. Click/Enter opens the selected
+  row; Ctrl/Shift selection does not open dialogs. Row activation no longer opens
+  a browser automatically; Maps/website opening remains explicit. Dialog refresh
+  reads only its business and associated reviews. Unchanged text is not rebuilt;
+  updates preserve scrolling/cursor and defer under active copy selections. Rich
+  links use explicit palette colors for legibility in Light and Dark themes.
+- Removed the unused legacy FilterModel and replaced its old isolated test with
+  a regression against the live Explore filters/numeric sort. Added checks for
+  merged navigation/model identity, a table-first layout, collapsed/retained
+  filters, business/review dialogs, Ctrl-click, keyboard activation, dialog link
+  colors, review-scoped refresh, stable unchanged review documents and disabled
+  Activity export. Existing combined-filter/export/selected-refresh/scroll/copy
+  tests now exercise the single Explore page.
+- First desktop regression command:
+  `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -p test_desktop_gui.py -v`:
+  **25 tests passed in 79.535 seconds**. Initial full command:
+  `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`:
+  **52 tests in 90.702 seconds; 51 passed, one optional MCP SDK test skipped**.
+  Added a final palette-color/review-refresh check after screenshot inspection;
+  its focused run passed, and the final full run below supersedes these counts.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: regenerated
+  twenty-two captures using the temporary fictional dataset, including basic and
+  advanced Explore and business details in both themes. Inspected the final Light
+  and Dark table/advanced/dialog captures; corrected low-contrast default HTML
+  link colors exposed by Dark inspection. Removed the obsolete data-page PNGs.
+  All twenty-two PNGs lack text/EXIF metadata chunks; no user database, scraped
+  data, provider requests, credentials or identifying paths enter captures.
+- `QT_QPA_PLATFORM=offscreen python gui.py --demo --smoke-test`: exit 0,
+  `Fictional demo startup: OK`. Python compilation and `git diff --check` passed.
+  Current documentation file targets resolve; updated the old workspace-guide
+  anchor to the merged Explore section. Original scraper, CLI entry points,
+  dependency/config/license/workflow paths have no diff.
+- Affected: desktop_gui/{app,explore,details}.py and removed extracted_data.py;
+  tests/test_desktop_gui.py; scripts/capture_screenshots.py; fictional screenshots;
+  README.md, GUI_README.md, CHANGELOG.md, docs/DASHBOARD_CHANGES.md and this log.
+  Preserved all other ongoing work, the browser fix, area features and roadmap PDF.
+  No staging, commit, push or hosted automation performed.
+- Limits: Linux/Qt offscreen only. Tests use temporary databases and mock browser
+  dispatch; no live extraction, external browser, paid API/provider request,
+  physical desktop or Windows/macOS validation is claimed. Manual/scoped refresh,
+  no periodic/completion reload, OS-browser links, optional Qt and original scraper
+  behavior remain intact. Changed navigation, default columns and dialog behavior
+  are explicitly authorized by the owner's merge/simplification request.
+
+Final full verification:
+
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`:
+  **53 tests in 108.373 seconds; 52 passed, one optional MCP SDK test skipped**.
+  Includes the final palette-color, review-scoped refresh, click/Enter/Ctrl-click,
+  merged filters/exports, stable scroll/copy and existing area/browser regressions.
+- Final `git diff --check` passed. No staging or publication performed.
+
+## 2026-12-04 — Local commit preparation
+
+**Human direction:** Create a local commit for the completed GUI changes. No push
+was requested. **AI identity:** OpenAI Codex, identified by this session's
+instructions as based on GPT-6; exact deployed model identifier unavailable.
+
+- Commit scope includes the simpler Start/launcher/demo, interactive map dialog,
+  optional provider settings and area statistics, string-URL browser fix, merged
+  Explore with details dialogs, supporting tests/docs and fictional screenshots.
+  The unrelated roadmap PDF is excluded. Runtime databases, scraped records,
+  exports, credentials, environment files and local agent settings are excluded.
+- Confirmed Git author identity uses the existing public GitHub no-reply email.
+  The complete original MIT license and original scraper/CLI/config/dependency
+  paths remain unchanged. No hosted automation or remote publication is included.
+- Latest behavior verification remains the full offline suite: 53 tests in
+  108.373 seconds, 52 passed and one optional MCP SDK test skipped. This commit
+  preparation changes only this record; no additional behavior changes or test
+  rerun. Whitespace, preserved-path and current local documentation checks pass.
+- Staging uses an explicit source/documentation/screenshot file list, followed by
+  review of staged filenames and text before the local commit. Screenshots were
+  generated with the fictional-data capture script and inspected in both themes.
+- Staged review covered 49 explicitly listed paths (including deleted paths),
+  added source/documentation text and 22 fictional PNGs. No identifying home paths,
+  common credential patterns, unexpected email domains or PNG text/EXIF metadata
+  were found. The initial staged whitespace check caught extra final blank lines
+  in two new GUI modules; removed those without behavior changes and reran the
+  staged check successfully. The roadmap PDF remains unstaged.

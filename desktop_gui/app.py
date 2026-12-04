@@ -1,39 +1,30 @@
 from __future__ import annotations
 
-import html
 import json
 import sys
-from collections import Counter
 from pathlib import Path
 
 from PySide6.QtCore import (
-    QAbstractTableModel, QModelIndex, QProcess, QSortFilterProxyModel,
+    QAbstractTableModel, QModelIndex, QProcess,
     Qt, QThread, QUrl, Signal, QSettings, QTimer,
 )
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
-    QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
+    QFormLayout, QGroupBox, QHBoxLayout, QLabel,
     QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
-    QScrollArea, QSpinBox, QSplitter, QTabWidget, QTableView, QTextBrowser,
-    QVBoxLayout, QWidget, QAbstractItemView,
+    QScrollArea, QSpinBox, QTabWidget,
+    QVBoxLayout, QWidget,
 )
 
 from .dashboard import Dashboard
 from .planner_ui import PlannerPage, SettingsPage
 from .telemetry import PREFIX
-from .timefilter import parse_time
 from .browser import open_in_default_browser
 from .themes import palette_for, stylesheet_for
-from .data import BUSINESS_FIELDS, REVIEW_FIELDS, export_rows, maps_url, read_data
+from .data import BUSINESS_FIELDS, REVIEW_FIELDS, maps_url, read_data
 
 ROOT = Path(__file__).resolve().parent.parent
 ROLE = Qt.ItemDataRole.UserRole
-
-
-def category_names(record):
-    # The scraper stores individual categories as a comma-separated string.
-    return {name.strip().casefold(): name.strip()
-            for name in (record.get('categories') or '').split(',') if name.strip()}
 
 
 def label(key):
@@ -74,49 +65,6 @@ class TableModel(QAbstractTableModel):
         self.endResetModel()
 
 
-class FilterModel(QSortFilterProxyModel):
-    def __init__(self):
-        super().__init__()
-        self.text, self.minimum, self.contact, self.status = '', 0, 'Any contact', 'Any status'
-        self.category = ''
-        self.place_cids = None
-        self.business_cids = None
-        self.since = self.until = None
-        self.setSortRole(ROLE)
-        self.setSortCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-
-    def refresh_filter(self):
-        # Qt 6.10 replaces invalidateFilter; retain support for Qt 6.8/6.9.
-        if hasattr(self, 'beginFilterChange') and hasattr(self, 'endFilterChange'):
-            self.beginFilterChange()
-            self.endFilterChange(QSortFilterProxyModel.Direction.Rows)
-        else:
-            self.invalidateFilter()
-
-    def filterAcceptsRow(self, row, parent):
-        record = self.sourceModel().rows[row]
-        if self.business_cids is not None and record.get('cid') not in self.business_cids:
-            return False
-        if self.since or self.until:
-            try:
-                added = parse_time(record.get('added'))
-            except ValueError:
-                return False
-            if not added or (self.since and added < self.since) or (self.until and added > self.until):
-                return False
-        if self.category and self.category not in category_names(record):
-            return False
-        if self.place_cids is not None and record.get('place_cid') not in self.place_cids:
-            return False
-        if self.text and self.text not in ' '.join(str(v or '') for v in record.values()).casefold():
-            return False
-        if float(record.get('rating') or 0) < self.minimum:
-            return False
-        if self.contact != 'Any contact' and not record.get(self.contact.lower().replace('has ', '')):
-            return False
-        return self.status == 'Any status' or record.get('business_status') == self.status
-
-
 class Loader(QThread):
     loaded = Signal(object, object)
     failed = Signal(str)
@@ -134,8 +82,9 @@ class Loader(QThread):
 
 
 class Window(QMainWindow):
-    def __init__(self, db_path=None):
+    def __init__(self, db_path=None, *, demo=False):
         super().__init__()
+        self.demo = demo
         self.preferences = QSettings('MapsExplorer', 'Desktop')
         self.setWindowTitle('Maps Explorer · Business research')
         self.resize(1500, 940)
@@ -176,17 +125,16 @@ class Window(QMainWindow):
         outer.addWidget(subtitle)
         self.pages_nav = QTabWidget()
         outer.addWidget(self.pages_nav, 1)
-        explore = QWidget()
-        explore_layout = QVBoxLayout(explore)
-        split = QSplitter()
-        explore_layout.addWidget(split)
-        self.pages_nav.addTab(explore, 'Explore')
         self.dashboard = Dashboard(self.db_path)
         self.dashboard.batch_selected.connect(self.filter_batch)
         self.pages_nav.addTab(self.dashboard, 'Extraction / batches')
+        self.selected_scrape_area = None
+        self.selected_area_label = 'Selected map area'
+        self.map_dialog = None
         self.batch_id = None
         self.plan_queue = []
         self.settings_page = SettingsPage(self.preferences)
+        self.settings_page.open_url.connect(self.open_url)
         self.planner = PlannerPage(self.dashboard.history, self.settings_page)
         self.planner.open_url.connect(self.open_url)
         self.planner.run_plan.connect(self.run_plan)
@@ -195,18 +143,37 @@ class Window(QMainWindow):
         sidebar = QWidget()
         sidebar.setObjectName('sidebar')
         side = QVBoxLayout(sidebar)
-        box = QGroupBox('NEW EXTRACTION')
+        box = QGroupBox('Find businesses')
         self.form_box = box
         form = QFormLayout(box)
         self.category = QLineEdit()
         self.category.setPlaceholderText('e.g. dentists, restaurants')
         self.location = QLineEdit()
-        self.location.setPlaceholderText('e.g. Lahore, Pakistan')
+        self.location.setPlaceholderText('e.g. Example City')
         self.query = QLineEdit()
         self.query.setPlaceholderText('Optional: overrides category + location')
         form.addRow('Category', self.category)
-        form.addRow('Location', self.location)
-        form.addRow('Free search', self.query)
+        location_row = QWidget()
+        location_layout = QHBoxLayout(location_row)
+        location_layout.setContentsMargins(0, 0, 0, 0)
+        location_layout.addWidget(self.location, 1)
+        self.choose_area = QPushButton('Choose area on map')
+        self.choose_area.clicked.connect(self.open_map_picker)
+        location_layout.addWidget(self.choose_area)
+        form.addRow('Location', location_row)
+        self.area_hint = QLabel('Choose a map area, or type a location above.')
+        self.area_hint.setWordWrap(True)
+        form.addRow(self.area_hint)
+        self.advanced_toggle = QPushButton('Advanced ▸')
+        self.advanced_toggle.setCheckable(True)
+        self.advanced_panel = QWidget()
+        advanced = QFormLayout(self.advanced_panel)
+        self.advanced_panel.hide()
+        self.advanced_toggle.toggled.connect(self.toggle_advanced)
+        advanced.addRow('Free search', self.query)
+        self.use_area = QCheckBox('Use selected map area')
+        advanced.addRow(self.use_area)
+        self.location.textEdited.connect(self.clear_map_selection)
         self.grid = QCheckBox('Wider coverage (grid search)')
         self.details = QCheckBox('Get full business details')
         self.emails = QCheckBox('Find emails on business websites')
@@ -215,7 +182,7 @@ class Window(QMainWindow):
         self.details.setChecked(True)
         self.emails.setChecked(True)
         for item in (self.grid, self.details, self.emails, self.reviews, self.research):
-            form.addRow(item)
+            advanced.addRow(item)
         self.pages = QSpinBox()
         self.pages.setRange(0, 10000)
         self.pages.setValue(10)
@@ -234,10 +201,10 @@ class Window(QMainWindow):
         self.proxy_file = QLineEdit()
         self.proxy_file.setPlaceholderText('Optional proxy file; blank = direct')
         for text, widget in [('Pages per search', self.pages), ('Workers', self.workers), ('Grid cell (km)', self.cell), ('Grid radius (km)', self.radius), ('Language code', self.lang), ('Country code', self.country), ('Proxy file', self.proxy_file)]:
-            form.addRow(text, widget)
+            advanced.addRow(text, widget)
         hint = QLabel('No API key or paid Maps API required. Field availability and coverage depend on Google. Grid search increases coverage; it cannot guarantee every listing.')
         hint.setWordWrap(True)
-        form.addRow(hint)
+        advanced.addRow(hint)
         side.addWidget(box)
         self.start = QPushButton('Start extraction')
         self.start.setObjectName('primary')
@@ -247,6 +214,14 @@ class Window(QMainWindow):
         self.stop.clicked.connect(self.stop_run)
         side.addWidget(self.start)
         side.addWidget(self.stop)
+        side.addWidget(self.advanced_toggle)
+        side.addWidget(self.advanced_panel)
+        guidance = QLabel('Results are saved locally. Open Explore and choose Refresh all to view newly saved results.')
+        guidance.setWordWrap(True)
+        side.addWidget(guidance)
+        self.demo_button = QPushButton('Open fictional demo')
+        self.demo_button.clicked.connect(self.open_demo)
+        side.addWidget(self.demo_button)
         self.dashboard_stop = QPushButton('Stop and save progress')
         self.dashboard_stop.setEnabled(False)
         self.dashboard_stop.clicked.connect(self.stop_run)
@@ -257,122 +232,66 @@ class Window(QMainWindow):
         scroll.setWidgetResizable(True)
         scroll.setWidget(sidebar)
         scroll.setMinimumWidth(360)
-        split.addWidget(scroll)
-        content = QWidget()
-        body = QVBoxLayout(content)
-        tools = QHBoxLayout()
-        self.db_label = QLabel()
-        self.db_label.setWordWrap(True)
-        self.open_db = QPushButton('Open database…')
-        self.open_db.clicked.connect(self.choose_database)
-        self.refresh_selected_button = QPushButton('Refresh selected')
-        self.refresh_selected_button.setToolTip('Reload the selected business and its reviews from the saved database.')
-        self.refresh_selected_button.clicked.connect(self.refresh_selected)
-        self.refresh_all_button = QPushButton('Refresh all')
-        self.refresh_all_button.setToolTip('Reload all businesses, reviews, and categories from the saved database.')
-        self.refresh_all_button.clicked.connect(self.refresh)
-        tools.addWidget(self.db_label, 1)
-        tools.addWidget(self.open_db)
-        tools.addWidget(self.refresh_selected_button)
-        tools.addWidget(self.refresh_all_button)
-        body.addLayout(tools)
-        filters = QHBoxLayout()
-        self.search = QLineEdit()
-        self.search.setPlaceholderText('Search all fields: business, address, phone, email…')
-        self.rating = QDoubleSpinBox()
-        self.rating.setRange(0, 5)
-        self.rating.setSingleStep(.5)
-        self.rating.setPrefix('Rating ≥ ')
-        self.contact = QComboBox()
-        self.contact.addItems(['Any contact', 'Has email', 'Has phone', 'Has website'])
-        self.status_filter = QComboBox()
-        self.status_filter.addItems(['Any status', 'OPERATIONAL', 'CLOSED_TEMPORARILY', 'CLOSED_PERMANENTLY'])
-        for widget in (self.search, self.rating, self.contact, self.status_filter):
-            filters.addWidget(widget)
-        body.addLayout(filters)
-        categories_row = QHBoxLayout()
-        self.categories_label = QLabel('Categories')
-        categories_row.addWidget(self.categories_label)
-        self.category_filter = QComboBox()
-        self.category_filter.setAccessibleName('Filter by business category')
-        self.category_filter.addItem('All categories', '')
-        self.category_filter.setMaxVisibleItems(20)
-        self.category_filter.setMinimumContentsLength(28)
-        self.category_filter.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.category_filter.setToolTip('All categories in the selected database, with business counts. Type a category name while the menu is open to jump to it.')
-        categories_row.addWidget(self.category_filter, 1)
-        body.addLayout(categories_row)
-        dates = QHBoxLayout()
-        self.added_since, self.added_until = QLineEdit(), QLineEdit()
-        self.added_since.setPlaceholderText('Added from UTC: YYYY-MM-DD HH:MM')
-        self.added_until.setPlaceholderText('Added until UTC: YYYY-MM-DD HH:MM')
-        for field in (self.added_since, self.added_until):
-            dates.addWidget(field)
-            field.textChanged.connect(self.apply_filters)
-        body.addLayout(dates)
-        self.batch_label = QLabel('All batches · date filters use first discovery time; blank = any date')
-        self.batch_label.setWordWrap(True)
-        body.addWidget(self.batch_label)
-        self.stats = QLabel('')
-        self.stats.setObjectName('summary')
-        body.addWidget(self.stats)
-        self.tabs = QTabWidget()
-        body.addWidget(self.tabs, 1)
-        self.models, self.proxies, self.tables = [], [], []
-        for title, fields in [('Businesses', BUSINESS_FIELDS), ('Reviews', REVIEW_FIELDS)]:
-            model = TableModel(fields)
-            proxy = FilterModel()
-            proxy.setSourceModel(model)
-            table = QTableView()
-            table.setModel(proxy)
-            table.setSortingEnabled(True)
-            table.sortByColumn(0, Qt.SortOrder.AscendingOrder)
-            table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-            table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-            table.setAlternatingRowColors(True)
-            table.setWordWrap(False)
-            table.verticalHeader().setVisible(False)
-            table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-            table.horizontalHeader().setDefaultSectionSize(155)
-            table.setColumnWidth(0, 240)
-            self.models.append(model)
-            self.proxies.append(proxy)
-            self.tables.append(table)
-            self.tabs.addTab(table, title)
-        self.tables[0].selectionModel().selectionChanged.connect(self.show_details)
-        self.tables[0].doubleClicked.connect(lambda _: self.open_external())
+        self.start_page = QWidget()
+        entry_layout = QVBoxLayout(self.start_page)
+        entry_layout.addWidget(scroll)
+        self.pages_nav.insertTab(0, self.start_page, 'Start')
+        self.pages_nav.setCurrentWidget(self.start_page)
+        self.models = [TableModel(BUSINESS_FIELDS), TableModel(REVIEW_FIELDS)]
         self.logs = QPlainTextEdit()
         self.logs.setReadOnly(True)
         self.logs.setMaximumBlockCount(2500)
-        self.tabs.addTab(self.logs, 'Activity')
-        actions = QHBoxLayout()
-        for title, callback in [('Export filtered…', lambda: self.export(False)), ('Export selected…', lambda: self.export(True)), ('Copy selected', self.copy_selected), ('Open externally', self.open_external)]:
-            button = QPushButton(title)
-            button.clicked.connect(callback)
-            actions.addWidget(button)
-        body.addLayout(actions)
-        self.info = QTextBrowser()
-        self.info.setOpenExternalLinks(False)
-        self.info.setOpenLinks(False)
-        self.info.anchorClicked.connect(self.open_url)
-        self.info.setHtml('<h3>Business details</h3><p>Select a business to inspect every available field.</p>')
-        body.addWidget(self.info, 1)
-        split.addWidget(content)
-        split.setSizes([360, 1140])
-        self.category_filter.currentIndexChanged.connect(self.apply_filters)
-        self.search.textChanged.connect(self.apply_filters)
-        self.rating.valueChanged.connect(self.apply_filters)
-        self.contact.currentTextChanged.connect(self.apply_filters)
-        self.status_filter.currentTextChanged.connect(self.apply_filters)
-        self.tabs.currentChanged.connect(self.update_stats)
+        from .explore import ExplorePage
+        self.explore_page = ExplorePage(self)
+        self.pages_nav.insertTab(1, self.explore_page, 'Explore')
+        self.proxies, self.tables = self.explore_page.proxies, self.explore_page.tables
+        self.tabs = self.explore_page.tabs
+        self.info = self.explore_page.info
+        self.db_label = self.explore_page.source
+        self.open_db = self.explore_page.open_database
+        self.refresh_selected_button = self.explore_page.refresh_selected_button
+        self.refresh_all_button = self.explore_page.refresh_all_button
+        self.search = self.explore_page.search
+        self.category_filter = self.explore_page.category_filter
+        self.rating = self.explore_page.minimum
+        self.added_since, self.added_until = self.explore_page.since, self.explore_page.until
         self.statusBar().showMessage('Ready · saved data stays available between sessions')
         self.theme_choice.currentTextChanged.connect(self.change_theme)
         QApplication.styleHints().colorSchemeChanged.connect(self.system_theme_changed)
-        from .extracted_data import ExtractedDataPage
-        self.extracted_data = ExtractedDataPage(self)
-        self.pages_nav.addTab(self.extracted_data, "Extracted data")
+        from .area_workspace import AreaWorkspace
+        self.area_research = AreaWorkspace(demo=self.demo)
+        self.area_research.open_url.connect(self.open_url)
+        self.area_research.refresh_all.connect(self.refresh)
+        self.area_research.refresh_selected.connect(self.refresh_area_business)
+        self.pages_nav.addTab(self.area_research, 'Area research')
+        self.settings_page.provider_source.currentIndexChanged.connect(self.configure_area_source)
+        self.settings_page.load_area_data.connect(self.load_optional_area_data)
+        self.area_research.status_changed.connect(self.settings_page.map_message.setText)
+        self.area_research.busy_changed.connect(self.area_provider_busy)
+        self.configure_area_source()
+        if self.demo:
+            self.setWindowTitle('Maps Explorer · Fictional demo')
+            self.category.setText('Dentists')
+            self.location.setText('Example City')
+            guidance.setText('FICTIONAL DEMO · Eight invented businesses and one review. No extraction. Close this window to discard the demo.')
+            self.demo_button.hide()
+            self.start.setText('View fictional data')
+            self.start.clicked.disconnect()
+            self.start.clicked.connect(lambda: self.pages_nav.setCurrentWidget(self.explore_page))
+            self.explore_page.source.setText('FICTIONAL DEMO · All businesses and reviews are invented')
+            self.planner.setEnabled(False)
+            self.settings_page.setEnabled(False)
         self.apply_theme()
         self.refresh()
+
+    def toggle_advanced(self, expanded):
+        self.advanced_panel.setVisible(expanded)
+        self.advanced_toggle.setText('Advanced ▾' if expanded else 'Advanced ▸')
+
+    def open_demo(self):
+        started, _ = QProcess.startDetached(sys.executable, [str(ROOT / 'gui.py'), '--demo'], str(ROOT))
+        if not started:
+            QMessageBox.warning(self, 'Demo could not start', 'Run python gui.py --demo from the project folder.')
 
     def change_theme(self, name):
         self.preferences.setValue('appearance/theme', name)
@@ -392,7 +311,10 @@ class Window(QMainWindow):
         app.setStyleSheet(stylesheet_for(name))
         # Rich text links use the same accessible accent as native Qt controls.
         from .themes import THEMES
-        self.info.document().setDefaultStyleSheet('a { color: ' + THEMES[name]['link'] + '; }')
+        for dialog, fields in ((self.explore_page.details_dialog, BUSINESS_FIELDS), (self.explore_page.review_dialog, REVIEW_FIELDS)):
+            dialog.browser.document().setDefaultStyleSheet('a { color: ' + THEMES[name]['link'] + '; }')
+            if dialog.record:
+                dialog.set_record(dialog.record, fields)
         if self.current:
             self.render_details()
 
@@ -400,16 +322,14 @@ class Window(QMainWindow):
         self.load_data()
 
     def refresh_selected(self):
-        if not self.current or not self.current.get('cid'):
-            self.statusBar().showMessage('Select a business to refresh its saved data.')
-            return
-        self.load_data(self.current['cid'])
+        self.explore_page.refresh_selected()
 
     def load_data(self, cid=None):
         if self.loader is not None:
             self.statusBar().showMessage('A refresh is already in progress.')
             return
-        self.db_label.setText('Data: ' + str(self.db_path))
+        self.db_label.setText('FICTIONAL DEMO · No real business data' if self.demo else self.db_path.name)
+        self.db_label.setToolTip(str(self.db_path))
         self.refresh_selected_button.setEnabled(False)
         self.refresh_all_button.setEnabled(False)
         self.open_db.setEnabled(False)
@@ -427,7 +347,7 @@ class Window(QMainWindow):
         self.loader = None
         self.refresh_selected_button.setEnabled(True)
         self.refresh_all_button.setEnabled(True)
-        self.open_db.setEnabled(self.process.state() == QProcess.ProcessState.NotRunning)
+        self.open_db.setEnabled(not self.demo and self.process.state() == QProcess.ProcessState.NotRunning)
 
     def accept_selected(self, cid, businesses, reviews):
         # Only replace the requested business and its reviews. Other loaded
@@ -438,84 +358,25 @@ class Window(QMainWindow):
         self.statusBar().showMessage('Selected business refreshed from the database.' if businesses else 'The selected business is no longer in this database.')
 
     def accept_data(self, businesses, reviews):
-        # Avoid rebuilding unchanged tables and detail text on manual refresh.
-        selected_cid = self.current.get('cid') if self.current else None
+        # Browsing and advanced filters share one explicitly refreshed snapshot.
         for model, rows in zip(self.models, (businesses, reviews)):
             if model.rows != rows:
                 model.replace(rows)
-        if selected_cid:
-            record = next((r for r in businesses if r.get('cid') == selected_cid), None)
-            if record:
-                self.current = record
-                self.render_details()
-            else:
-                self.current = None
-                self._details_key = self._details_html = None
-                self.info.clear()
-        self.update_categories(businesses)
-        self.apply_filters()
-        self.extracted_data.update_data()
-
-    def update_categories(self, businesses):
-        counts = Counter()
-        names = {}
-        for record in businesses:
-            categories = category_names(record)
-            counts.update(categories.keys())
-            for key, name in categories.items():
-                names.setdefault(key, name)
-        entries = [('All categories', '')] + [
-            (f'{names[key]} ({counts[key]:,})', key) for key in sorted(names)
-        ]
-        current_entries = [(self.category_filter.itemText(i), self.category_filter.itemData(i))
-                           for i in range(self.category_filter.count())]
-        self.categories_label.setText(f'Categories ({len(names):,})')
-        if entries == current_entries:
-            return
-        selected = self.category_filter.currentData()
-        self.category_filter.blockSignals(True)
-        self.category_filter.clear()
-        for text, key in entries:
-            self.category_filter.addItem(text, key)
-        position = self.category_filter.findData(selected)
-        self.category_filter.setCurrentIndex(max(0, position))
-        self.category_filter.blockSignals(False)
+        self.explore_page.update_data()
+        self.area_research.update_saved(businesses)
 
     def filter_batch(self, key):
+        page = self.explore_page
+        page.update_data()
+        if key is not None and page.batch.findData(key) < 0:
+            page.batch.addItem('Selected batch', key)
+        page.batch.setCurrentIndex(max(0, page.batch.findData(key)))
         self.batch_id = key
-        self.batch_label.setText('Selected batch · use Refresh all to load saved records' if key else 'All batches')
-        self.apply_filters()
-        self.pages_nav.setCurrentIndex(0)
+        page.apply_filters()
+        self.pages_nav.setCurrentWidget(page)
 
     def apply_filters(self, *_):
-        try:
-            since, until = parse_time(self.added_since.text()), parse_time(self.added_until.text())
-            if since and until and since > until:
-                raise ValueError('From must be before Until.')
-        except ValueError as exc:
-            self.statusBar().showMessage(str(exc))
-            return
-        batch_cids = self.dashboard.history.cids(self.batch_id) if self.batch_id else None
-        self.proxies[0].business_cids = batch_cids
-        self.proxies[0].since, self.proxies[0].until = since, until
-        category = self.category_filter.currentData() or ''
-        self.proxies[0].category = category
-        self.proxies[1].place_cids = {
-            record.get('cid') for record in self.models[0].rows
-            if (not category or category in category_names(record))
-            and (batch_cids is None or record.get('cid') in batch_cids)
-        } if category or batch_cids is not None else None
-        self.proxies[1].since, self.proxies[1].until = since, until
-        for index, proxy in enumerate(self.proxies):
-            proxy.text = self.search.text().strip().casefold()
-            proxy.minimum = self.rating.value()
-            proxy.contact = self.contact.currentText() if index == 0 else 'Any contact'
-            proxy.status = self.status_filter.currentText() if index == 0 else 'Any status'
-            proxy.refresh_filter()
-        self.update_stats()
-
-    def update_stats(self, *_):
-        self.stats.setText(f'{self.proxies[0].rowCount():,} / {len(self.models[0].rows):,} businesses  ·  {self.proxies[1].rowCount():,} / {len(self.models[1].rows):,} reviews  ·  Click a column to sort; double-click a business for Maps')
+        self.explore_page.apply_filters()
 
     def choose_database(self):
         if self.loader is not None or self.planner.worker is not None:
@@ -531,53 +392,17 @@ class Window(QMainWindow):
             self.planner.plan_id = None
             self.planner.reload()
             self.batch_id = None
-            self.batch_label.setText('All batches')
             self.current = None
             self._details_key = None
             self._details_html = None
             self.info.clear()
-            self.extracted_data.set_details(None)
-            self.extracted_data.reset()
+            self.explore_page.set_details(None)
+            self.explore_page.review_dialog.set_record(None, REVIEW_FIELDS)
+            self.explore_page.reset()
             self.refresh()
 
-    def show_details(self, *_):
-        rows = self.tables[0].selectionModel().selectedRows()
-        if not rows:
-            return
-        self.current = self.models[0].rows[self.proxies[0].mapToSource(rows[0]).row()]
-        self.render_details()
-
     def render_details(self):
-        row = self.current
-        parts = [f'<h2>{html.escape(str(row.get("name") or "Business"))}</h2>']
-        for key in BUSINESS_FIELDS:
-            value = row.get(key)
-            if value is None or value == '':
-                continue
-            text = html.escape(str(value)).replace('|', '<br>').replace('\n', '<br>')
-            if key in ('website', 'google_maps_url', 'reviews_url') and QUrl(str(value)).scheme() in ('http', 'https'):
-                text = f'<a href="{html.escape(str(value), quote=True)}">{text}</a>'
-            parts.append(f'<p><b>{label(key)}</b><br>{text}</p>')
-        content = ''.join(parts)
-        key = row.get('cid') or (row.get('place_id'), row.get('name'), row.get('address'))
-        same_business = key == self._details_key
-        if same_business and content == self._details_html:
-            return
-        # Do not replace text under an active copy selection. Refresh again
-        # after clearing the selection to display updated details.
-        if same_business and self.info.textCursor().hasSelection():
-            return
-        vertical = self.info.verticalScrollBar().value()
-        horizontal = self.info.horizontalScrollBar().value()
-        position = self.info.textCursor().position()
-        self.info.setHtml(content)
-        self._details_key, self._details_html = key, content
-        if same_business:
-            cursor = self.info.textCursor()
-            cursor.setPosition(min(position, self.info.document().characterCount() - 1))
-            self.info.setTextCursor(cursor)
-            self.info.verticalScrollBar().setValue(vertical)
-            self.info.horizontalScrollBar().setValue(horizontal)
+        self.explore_page.details_dialog.set_record(self.current, BUSINESS_FIELDS)
 
     def open_external(self):
         if not self.current:
@@ -590,44 +415,71 @@ class Window(QMainWindow):
             'Could not open the OS default browser. You can copy the URL from the business details.'))
 
     def export(self, selected):
-        index = self.tabs.currentIndex()
-        if index > 1:
-            self.statusBar().showMessage('Choose the Businesses or Reviews tab to export.')
-            return
-        proxy, model, table = self.proxies[index], self.models[index], self.tables[index]
-        positions = sorted(i.row() for i in table.selectionModel().selectedRows()) if selected else range(proxy.rowCount())
-        rows = [model.rows[proxy.mapToSource(proxy.index(i, 0)).row()] for i in positions]
-        if not rows:
-            self.statusBar().showMessage('No rows to export. Select rows or change the filters.')
-            return
-        path, chosen = QFileDialog.getSaveFileName(self, f'Export {len(rows):,} rows', 'businesses.csv' if index == 0 else 'reviews.csv', 'CSV (*.csv);;JSON (*.json)')
-        if not path:
-            return
-        destination = Path(path)
-        if destination.suffix.lower() not in ('.csv', '.json'):
-            destination = destination.with_suffix('.json' if 'JSON' in chosen else '.csv')
-            if destination.exists() and QMessageBox.question(self, 'Replace file?', f'Replace {destination}?') != QMessageBox.StandardButton.Yes:
-                return
-        # Never overwrite a database or a live scraper output.
-        protected = {self.db_path, self.db_path.with_name('businesses.csv'), self.db_path.with_name('reviews.csv')}
-        if destination.resolve() == self.db_path or (self.process.state() != QProcess.ProcessState.NotRunning and destination.resolve() in protected):
-            QMessageBox.warning(self, 'Choose another file', 'Choose a separate export file to preserve the database and active extraction outputs.')
-            return
-        try:
-            export_rows(destination, rows, model.fields)
-            self.statusBar().showMessage(f'Exported {len(rows):,} rows to {destination}')
-        except OSError as exc:
-            QMessageBox.warning(self, 'Export failed', str(exc))
+        self.explore_page.export(selected)
 
     def copy_selected(self):
-        index = self.tabs.currentIndex()
-        if index > 1:
+        self.explore_page.copy()
+
+    def refresh_area_business(self, cid):
+        if self.loader is None:
+            self.load_data(cid)
+
+    def configure_area_source(self):
+        self.area_research.set_source(self.settings_page.provider_source.currentData())
+        self.area_provider_busy(self.area_research.worker is not None)
+
+    def area_provider_busy(self, busy):
+        from .area_workspace import SAVED
+        self.settings_page.load_comparison.setEnabled(not self.demo and not busy and self.settings_page.provider_source.currentData() != SAVED)
+
+    def load_optional_area_data(self):
+        self.area_research.fetch_data(self.settings_page.google_key.text(), self.settings_page.google_type.text().strip())
+
+    def clear_map_selection(self):
+        self.use_area.setChecked(False)
+        self.selected_scrape_area = None
+        self.area_hint.setText('Choose a map area, or type a location above.')
+
+    def open_map_picker(self):
+        from .map_selection import MapSelectionDialog
+        if self.process.state() != QProcess.ProcessState.NotRunning:
             return
-        model, proxy = self.models[index], self.proxies[index]
-        rows = self.tables[index].selectionModel().selectedRows()
-        text = '\n'.join('\t'.join(str(model.rows[proxy.mapToSource(i).row()].get(k) if model.rows[proxy.mapToSource(i).row()].get(k) is not None else '').replace('\n', ' ').replace('\t', ' ') for k in model.fields) for i in rows)
-        QApplication.clipboard().setText(text)
-        self.statusBar().showMessage(f'Copied {len(rows)} rows.')
+        if self.map_dialog is None:
+            self.map_dialog = MapSelectionDialog(self, demo=self.demo)
+            self.map_dialog.open_url.connect(self.open_url)
+            self.map_dialog.accepted.connect(self.accept_map_selection)
+            self.map_dialog.canvas.pin_selected.connect(self.area_research.businesses.selectRow)
+        area = self.selected_scrape_area or self.area_research.area
+        if area:
+            self.map_dialog.set_area(area, self.selected_area_label)
+        self.map_dialog.canvas.rows = self.area_research.map_rows()
+        self.map_dialog.open()
+
+    def accept_map_selection(self):
+        dialog = self.map_dialog
+        self.selected_area_label = dialog.location_name
+        self.prepare_area_scrape(dialog.area, self.category.text().strip())
+
+    def prepare_area_scrape(self, area, category):
+        if self.process.state() != QProcess.ProcessState.NotRunning:
+            return
+        from .area_search import selected_center
+        try:
+            selected_center(f'{area.latitude},{area.longitude}', area.radius_km)
+        except ValueError as exc:
+            self.area_research.notify(str(exc))
+            return
+        self.selected_scrape_area = area
+        self.category.setText(category)
+        self.query.clear()
+        self.location.setText(self.selected_area_label)
+        self.grid.setChecked(True)
+        self.radius.setValue(area.radius_km)
+        self.use_area.setChecked(True)
+        self.area_hint.setText(f'{self.selected_area_label} · {area.radius_km:g} km radius')
+        self.area_research.set_area(area, self.selected_area_label)
+        self.pages_nav.setCurrentWidget(self.start_page)
+        self.statusBar().showMessage('Area selected. Enter a category and click Start extraction.')
 
     def build_arguments(self):
         category, location, query = (w.text().strip() for w in (self.category, self.location, self.query))
@@ -637,6 +489,17 @@ class Window(QMainWindow):
             raise ValueError('Enter a category and location, or a free search query.')
         args = ['-u', '-m', 'desktop_gui.runner', 'scrape', '--db', str(self.db_path), '--out', str(self.db_path.with_name('businesses.csv')), '--reviews-out', str(self.db_path.with_name('reviews.csv')), '--max-pages', str(self.pages.value()), '--workers', str(self.workers.value()), '--lang', self.lang.text().strip() or 'en', '--gl', self.country.text().strip() or 'us']
         args += ['--query', query] if query else ['--category', category, '--location', location]
+        if self.use_area.isChecked():
+            from .area_search import selected_center
+            area = self.selected_scrape_area
+            if area is None or not self.grid.isChecked() or query:
+                raise ValueError('Choose an area from Start, or turn off Use selected map area under Advanced.')
+            expected_location = self.selected_area_label
+            if location != expected_location:
+                raise ValueError('Location changed. Turn off Use selected map area for a regular location search.')
+            center = f'{area.latitude},{area.longitude}'
+            selected_center(center, self.radius.value())
+            args.insert(3, '--gui-area=' + center)
         if self.grid.isChecked():
             args += ['--all', '--cell-km', str(self.cell.value()), '--radius-km', str(self.radius.value())]
         for enabled, flag in [(not self.details.isChecked(), '--no-details'), (not self.emails.isChecked(), '--no-emails'), (self.reviews.isChecked(), '--reviews'), (self.research.isChecked(), '--research')]:
@@ -647,11 +510,13 @@ class Window(QMainWindow):
         return args
 
     def run_plan(self, plan, plan_id):
+        if self.demo:
+            return
         if self.process.state() != QProcess.ProcessState.NotRunning or self.plan_queue:
             self.planner.message.setText('An extraction is already running. Stop it or wait before running another plan.')
             return
         if self.grid.isChecked() and any(s['query'] for s in plan['searches']):
-            self.planner.message.setText('This plan contains free queries. Turn off Wider coverage in Explore before running it.')
+            self.planner.message.setText('This plan contains free queries. Turn off Wider coverage under Start → Advanced before running it.')
             return
         self.plan_queue = [(search, plan_id) for search in plan['searches']]
         self.next_planned_search()
@@ -660,11 +525,14 @@ class Window(QMainWindow):
         if not self.plan_queue:
             return
         search, plan_id = self.plan_queue.pop(0)
+        self.clear_map_selection()
         for widget, key in ((self.category, 'category'), (self.location, 'location'), (self.query, 'query')):
             widget.setText(search[key])
         self.start_run(plan_id=plan_id)
 
     def start_run(self, _checked=False, plan_id=None):
+        if self.demo:
+            return
         try:
             args = self.build_arguments()
         except ValueError as exc:
@@ -675,7 +543,7 @@ class Window(QMainWindow):
         self.output_tail = self.event_buffer = ''
         search = self.query.text().strip() or f'{self.category.text().strip()} in {self.location.text().strip()}'
         self.dashboard.begin(search, plan_id)
-        self.pages_nav.setCurrentIndex(1)
+        self.pages_nav.setCurrentWidget(self.dashboard)
         self.set_running(True)
         self.logs.appendPlainText('\nStarting extraction. Existing data and resume state are retained.\n')
         self.statusBar().showMessage('Extraction running · use Refresh selected or Refresh all to load saved results')
@@ -687,6 +555,9 @@ class Window(QMainWindow):
         self.stop.setEnabled(running)
         self.dashboard_stop.setEnabled(running)
         self.form_box.setEnabled(not running)
+        self.advanced_panel.setEnabled(not running)
+        self.advanced_toggle.setEnabled(not running)
+        self.choose_area.setEnabled(not running)
         self.open_db.setEnabled(not running and self.loader is None)
 
     def stop_run(self):
@@ -747,6 +618,9 @@ class Window(QMainWindow):
             self.stop_run()
             QMessageBox.information(self, 'Saving extraction', 'Stop requested. Wait for extraction to finish saving, then close the window.')
             event.ignore()
+        elif self.area_research.worker is not None or (self.map_dialog is not None and self.map_dialog.worker is not None):
+            self.statusBar().showMessage('Waiting for the area provider request to finish (35 second timeout). Close again afterwards.')
+            event.ignore()
         elif self.planner.worker is not None:
             self.statusBar().showMessage('Waiting for the AI request to finish (network timeout is 45 seconds). Close again afterwards.')
             event.ignore()
@@ -754,16 +628,49 @@ class Window(QMainWindow):
             self.statusBar().showMessage('Finishing database read; close again in a moment.')
             event.ignore()
         else:
+            self.explore_page.details_dialog.reject()
+            self.explore_page.review_dialog.reject()
+            self.settings_page.google_key.clear()
+            if self.map_dialog is not None:
+                self.map_dialog.reject()
             event.accept()
 
 
-def main():
-    app = QApplication(sys.argv)
+def main(argv=None):
+    import argparse
+    import tempfile
+
+    parser = argparse.ArgumentParser(description='Optional Maps Explorer desktop GUI')
+    parser.add_argument('--demo', action='store_true', help='Browse temporary fictional data without extraction')
+    parser.add_argument('--smoke-test', action='store_true', help='With --demo, verify startup and exit automatically')
+    args = parser.parse_args(argv)
+    if args.smoke_test and not args.demo:
+        parser.error('--smoke-test requires --demo')
+    app = QApplication([sys.argv[0]])
     app.setStyle('Fusion')
-    window = Window()
-    screen = app.primaryScreen()
-    if screen:
-        area = screen.availableGeometry()
-        window.resize(min(1500, int(area.width() * .95)), min(940, int(area.height() * .92)))
-    window.show()
-    return app.exec()
+    with tempfile.TemporaryDirectory(prefix='maps-explorer-launch-') as temporary:
+        path = None
+        if args.demo:
+            from .demo import create_demo
+            path = Path(temporary) / 'demo.sqlite3'
+            create_demo(path)
+        window = Window(path, demo=args.demo)
+        screen = app.primaryScreen()
+        if screen:
+            area = screen.availableGeometry()
+            window.resize(min(1500, int(area.width() * .95)), min(940, int(area.height() * .92)))
+        window.show()
+        if args.smoke_test:
+            def loaded():
+                if window.loader is not None:
+                    return
+                timer.stop()
+                success = len(window.models[0].rows) == 8 and len(window.models[1].rows) == 1
+                print('Fictional demo startup: ' + ('OK' if success else 'FAILED'), flush=True)
+                window.close()
+                app.exit(0 if success else 1)
+            timer = QTimer(window)
+            timer.timeout.connect(loaded)
+            timer.start(20)
+            QTimer.singleShot(10000, lambda: app.exit(1))
+        return app.exec()

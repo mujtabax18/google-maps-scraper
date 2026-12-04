@@ -16,7 +16,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from PySide6.QtCore import QProcess, Qt
 from PySide6.QtWidgets import QApplication
 
-from desktop_gui.app import FilterModel, TableModel, Window
+from desktop_gui.app import Window
 from desktop_gui.data import BUSINESS_FIELDS, export_rows, maps_url, read_data
 from google_maps_scraper.database import Database
 from google_maps_scraper.cli import build_parser
@@ -52,6 +52,237 @@ class DesktopTests(unittest.TestCase):
             time.sleep(.01)
         self.assertTrue(condition(), 'Timed out waiting for Qt operation')
 
+    def test_start_page_advanced_preserves_arguments(self):
+        window = Window(self.path)
+        window.show()
+        try:
+            self.wait_for(lambda: window.loader is None)
+            self.assertIs(window.pages_nav.currentWidget(), window.start_page)
+            self.assertFalse(window.advanced_panel.isVisible())
+            self.assertTrue(window.category.isVisible())
+            self.assertTrue(window.location.isVisible())
+            self.assertTrue(window.start.isVisible())
+            window.category.setText('Dentists')
+            window.location.setText('Example City')
+            defaults = window.build_arguments()
+            window.advanced_toggle.click()
+            self.assertTrue(window.workers.isVisible())
+            self.assertEqual(defaults, window.build_arguments())
+            window.grid.setChecked(True)
+            window.pages.setValue(0)
+            window.workers.setValue(5)
+            window.cell.setValue(3.5)
+            window.radius.setValue(12)
+            window.details.setChecked(False)
+            window.emails.setChecked(False)
+            window.reviews.setChecked(True)
+            window.research.setChecked(True)
+            window.lang.setText('fr')
+            window.country.setText('ca')
+            window.proxy_file.setText(str(Path(self.temp.name) / 'fictional-proxies.txt'))
+            expanded = window.build_arguments()
+            window.advanced_toggle.click()
+            self.assertFalse(window.advanced_panel.isVisible())
+            self.assertEqual(expanded, window.build_arguments())
+            ns = build_parser().parse_args(expanded[3:])
+            self.assertEqual((ns.workers, ns.max_pages, ns.cell_km, ns.radius_km), (5, 0, 3.5, 12))
+            self.assertEqual((ns.lang, ns.gl), ('fr', 'ca'))
+            self.assertTrue(ns.no_details and ns.no_emails and ns.reviews and ns.research)
+            self.assertEqual(ns.proxy_file, window.proxy_file.text())
+        finally:
+            window.close()
+
+    def test_fictional_demo_is_temporary_and_cannot_extract(self):
+        from desktop_gui.demo import create_demo
+        path = Path(self.temp.name) / 'demo.sqlite3'
+        create_demo(path)
+        window = Window(path, demo=True)
+        try:
+            self.wait_for(lambda: window.loader is None)
+            self.assertEqual(len(window.models[0].rows), 8)
+            self.assertEqual(len(window.models[1].rows), 1)
+            self.assertTrue(all('Fictional' in row['description'] for row in window.models[0].rows))
+            self.assertFalse(window.open_db.isEnabled())
+            self.assertFalse(window.planner.isEnabled())
+            with patch.object(window.process, 'start') as start:
+                window.start_run()
+                window.run_plan({'searches': []}, None)
+                start.assert_not_called()
+            window.start.click()
+            self.assertIs(window.pages_nav.currentWidget(), window.explore_page)
+        finally:
+            window.close()
+
+    def test_area_research_prepares_grid_without_starting_or_reloading(self):
+        from desktop_gui.area_geometry import AreaSelection
+        from desktop_gui.area_search import runner_area
+        window = Window(self.path)
+        try:
+            self.wait_for(lambda: window.loader is None)
+            self.assertNotIn('Area picker', [window.pages_nav.tabText(i) for i in range(window.pages_nav.count())])
+            self.assertFalse(hasattr(window, 'area_picker'))
+            area = AreaSelection(12, 34, 2)
+            with patch.object(window.process, 'start') as start, patch.object(window, 'load_data') as load:
+                window.prepare_area_scrape(area, 'Dentists')
+                args = window.build_arguments()
+                stripped, center, radius = runner_area(args[3:])
+                ns = build_parser().parse_args(stripped)
+                self.assertEqual(center, '12,34')
+                self.assertEqual(float(radius), 2)
+                self.assertEqual(ns.radius_km, 2)
+                self.assertEqual(ns.category, 'Dentists')
+                self.assertTrue(window.grid.isChecked())
+                self.assertTrue(window.use_area.isChecked())
+                self.assertIs(window.pages_nav.currentWidget(), window.start_page)
+                start.assert_not_called()
+                load.assert_not_called()
+            window.location.setText('Example City')
+            with self.assertRaisesRegex(ValueError, 'Location changed'):
+                window.build_arguments()
+            window.use_area.setChecked(False)
+            self.assertNotIn('--gui-area=12,34', window.build_arguments())
+        finally:
+            window.close()
+
+    def test_start_map_dialog_accept_cancel_and_settings_routing(self):
+        from desktop_gui.area_geometry import AreaSelection
+        from desktop_gui.area_workspace import GOOGLE
+        window = Window(self.path)
+        window.show()
+        try:
+            self.wait_for(lambda: window.loader is None)
+            with patch('desktop_gui.geographic_map.GeographicMap.enable_tiles') as tiles, patch.object(window.process, 'start') as start, patch.object(window, 'load_data') as load:
+                window.choose_area.click()
+                self.assertTrue(window.map_dialog.isVisible())
+                tiles.assert_called_once()
+                window.map_dialog.set_area(AreaSelection(12, 34, 3), 'Example City')
+                window.map_dialog.reject()
+                self.assertIsNone(window.selected_scrape_area)
+                window.choose_area.click()
+                window.map_dialog.set_area(AreaSelection(12, 34, 3), 'Example City')
+                window.map_dialog.use_area.click()
+                self.assertEqual(window.selected_scrape_area, AreaSelection(12, 34, 3))
+                self.assertEqual(window.location.text(), 'Example City')
+                self.assertIn('3 km', window.area_hint.text())
+                self.assertNotIn('12.0', window.location.text())
+                self.assertIs(window.pages_nav.currentWidget(), window.start_page)
+                self.assertEqual(window.area_research.area, window.selected_scrape_area)
+                window.choose_area.click()
+                window.map_dialog.set_area(AreaSelection(20, 40, 4), 'Another place')
+                window.map_dialog.reject()
+                self.assertEqual(window.selected_scrape_area, AreaSelection(12, 34, 3))
+                self.assertEqual(window.location.text(), 'Example City')
+                start.assert_not_called()
+                load.assert_not_called()
+            with patch.object(window.area_research, 'fetch_data') as fetch:
+                window.settings_page.provider_source.setCurrentIndex(window.settings_page.provider_source.findData(GOOGLE))
+                window.settings_page.google_key.setText('example-session-key')
+                fetch.assert_not_called()
+                window.settings_page.load_comparison.click()
+                fetch.assert_called_once_with('example-session-key', '')
+        finally:
+            window.close()
+
+    def test_map_and_settings_string_links_reach_browser_as_qurls(self):
+        from PySide6.QtCore import QUrl
+        window = Window(self.path)
+        try:
+            self.wait_for(lambda: window.loader is None)
+            with patch('desktop_gui.geographic_map.GeographicMap.enable_tiles'):
+                window.open_map_picker()
+            with patch('desktop_gui.browser.sys.platform', 'win32'), patch('desktop_gui.browser.QDesktopServices.openUrl', return_value=True) as browser:
+                window.map_dialog.credit.linkActivated.emit('https://example.com/attribution')
+                window.map_dialog.info.menu().actions()[0].trigger()
+                window.settings_page.open_url.emit('https://example.com/api-guide')
+                window.area_research.open_url.emit('https://example.com/listing')
+                self.assertEqual(browser.call_count, 4)
+                self.assertTrue(all(isinstance(call.args[0], QUrl) for call in browser.call_args_list))
+        finally:
+            window.close()
+
+    def test_merged_explore_is_table_first_and_rows_open_details_dialogs(self):
+        from PySide6.QtTest import QTest
+        window = Window(self.path)
+        window.show()
+        try:
+            self.wait_for(lambda: window.loader is None)
+            page = window.explore_page
+            window.pages_nav.setCurrentWidget(page)
+            self.app.processEvents()
+            self.assertNotIn('Extracted data', [window.pages_nav.tabText(i) for i in range(window.pages_nav.count())])
+            self.assertFalse(hasattr(window, 'extracted_data'))
+            self.assertFalse(page.advanced_panel.isVisible())
+            self.assertGreater(page.tables[0].height(), page.height() * .7)
+            self.assertTrue(page.tables[0].isColumnHidden(BUSINESS_FIELDS.index('cid')))
+            self.assertFalse(page.details_dialog.isVisible())
+            table = page.tables[0]
+            point = table.visualRect(page.proxies[0].index(0, 0)).center()
+            with patch('desktop_gui.app.open_in_default_browser') as browser:
+                QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=point)
+                self.assertTrue(page.details_dialog.isVisible())
+                self.assertIn('Alpha Clinic', page.info.toPlainText())
+                self.assertIn('Cid', page.info.toPlainText())
+                browser.assert_not_called()
+                page.details_dialog.reject()
+                QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier,
+                                 table.visualRect(page.proxies[0].index(1, 0)).center())
+                self.assertFalse(page.details_dialog.isVisible())
+                QTest.keyClick(table, Qt.Key.Key_Return)
+                self.assertTrue(page.details_dialog.isVisible())
+                page.details_dialog.reject()
+                page.tabs.setCurrentIndex(1)
+                review_table = page.tables[1]
+                QTest.mouseClick(review_table.viewport(), Qt.MouseButton.LeftButton,
+                                 pos=review_table.visualRect(page.proxies[1].index(0, 0)).center())
+                self.assertTrue(page.review_dialog.isVisible())
+                self.assertIn('Excellent', page.review_dialog.browser.toPlainText())
+                browser.assert_not_called()
+            page.review_dialog.reject()
+            page.tabs.setCurrentIndex(0)
+            page.advanced_toggle.click()
+            self.assertTrue(page.advanced_panel.isVisible())
+            page.locations.setText('Example City')
+            page.advanced_toggle.click()
+            self.assertFalse(page.advanced_panel.isVisible())
+            self.assertEqual(page.locations.text(), 'Example City')
+            self.assertTrue(page.active_filters.isVisible())
+            page.reset()
+            self.assertEqual(page.proxies[0].rowCount(), 3)
+            page.tabs.setCurrentIndex(2)
+            self.assertEqual(page.export_data(), ([], ()))
+            self.assertFalse(page.export_buttons[0].isEnabled())
+        finally:
+            window.close()
+
+    def test_details_links_follow_theme_and_review_refresh_is_scoped(self):
+        from PySide6.QtGui import QPalette
+        from desktop_gui.details import RecordDetailsDialog
+        from desktop_gui.themes import palette_for
+        dialog = RecordDetailsDialog(None, lambda url: None)
+        try:
+            row = {'cid': 'example', 'name': 'Example', 'website': 'https://example.com'}
+            for theme in ('Light', 'Dark'):
+                dialog.browser.setPalette(palette_for(theme))
+                dialog.set_record(row, BUSINESS_FIELDS)
+                cursor = dialog.browser.document().find(row['website'])
+                self.assertEqual(cursor.charFormat().foreground().color(), palette_for(theme).color(QPalette.ColorRole.Link))
+        finally:
+            dialog.close()
+        window = Window(self.path)
+        try:
+            self.wait_for(lambda: window.loader is None)
+            page = window.explore_page
+            review = window.models[1].rows[0]
+            page.review_dialog.open_record(review, window.models[1].fields)
+            with patch.object(window, 'load_data') as load:
+                page.refresh_review()
+                load.assert_called_once_with('100')
+            revision = page.review_dialog.browser.document().revision()
+            window.accept_data(*read_data(self.path))
+            self.assertEqual(page.review_dialog.browser.document().revision(), revision)
+        finally:
+            window.close()
+
     def test_read_is_non_destructive_and_complete(self):
         before = self.path.read_bytes()
         rows, reviews = read_data(self.path)
@@ -78,22 +309,23 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(set(output[0]), set(BUSINESS_FIELDS))
 
     def test_filter_and_numeric_sort(self):
-        model = TableModel(BUSINESS_FIELDS)
-        model.replace(read_data(self.path)[0])
-        proxy = FilterModel()
-        proxy.setSourceModel(model)
-        proxy.sort(BUSINESS_FIELDS.index('review_count'), Qt.SortOrder.DescendingOrder)
-        self.assertEqual(proxy.data(proxy.index(0, 0)), 'Alpha Clinic')
-        self.assertEqual(proxy.data(proxy.index(1, 0)), '東京 Dental')
-        proxy.minimum, proxy.contact = 4, 'Has email'
-        proxy.refresh_filter()
-        self.assertEqual(proxy.rowCount(), 2)
-        proxy.text = 'alpha'
-        proxy.refresh_filter()
-        self.assertEqual(proxy.rowCount(), 1)
-        proxy.status = 'CLOSED_TEMPORARILY'
-        proxy.refresh_filter()
-        self.assertEqual(proxy.rowCount(), 0)
+        window = Window(self.path)
+        try:
+            self.wait_for(lambda: window.loader is None)
+            proxy = window.proxies[0]
+            proxy.sort(BUSINESS_FIELDS.index('review_count'), Qt.SortOrder.DescendingOrder)
+            self.assertEqual(proxy.data(proxy.index(0, 0)), 'Alpha Clinic')
+            self.assertEqual(proxy.data(proxy.index(1, 0)), '東京 Dental')
+            window.rating.setValue(4)
+            window.explore_page.contacts['email'].setChecked(True)
+            self.assertEqual(proxy.rowCount(), 2)
+            window.search.setText('alpha')
+            self.assertEqual(proxy.rowCount(), 1)
+            window.explore_page.status.setCurrentText('CLOSED_TEMPORARILY')
+            self.assertEqual(proxy.rowCount(), 0)
+            self.assertEqual(window.proxies[1].rowCount(), 0)
+        finally:
+            window.close()
 
     def test_category_list_filter_reviews_and_refresh(self):
         with closing(sqlite3.connect(self.path)) as con:
@@ -157,14 +389,17 @@ class DesktopTests(unittest.TestCase):
 
     def test_manual_refresh_preserves_details_scroll_and_copy_selection(self):
         window = Window(self.path)
+        window.pages_nav.setCurrentWidget(window.explore_page)
         window.show()
         try:
             self.wait_for(lambda: window.loader is None)
-            window.info.resize(500, 220)
+            window.explore_page.details_dialog.resize(700, 450)
             businesses, reviews = read_data(self.path)
             businesses[0]['description'] = 'First line\n' + ('Business information\n' * 100) + 'City: Lahore'
             window.accept_data(businesses, reviews)
             window.tables[0].selectRow(0)
+            self.app.processEvents()
+            window.explore_page.details_dialog.show()
             self.app.processEvents()
             cursor = window.info.document().find('Lahore')
             self.assertFalse(cursor.isNull())
@@ -452,7 +687,7 @@ runpy.run_module('desktop_gui.runner', run_name='__main__')
         finally:
             window.close()
 
-    def test_extracted_data_combined_filters_reviews_and_independence(self):
+    def test_explore_combined_filters_reviews_and_exports(self):
         with closing(sqlite3.connect(self.path)) as con:
             con.execute("UPDATE places SET categories='Dentist, Clinic,Dentist', address='1 Sample Road, Example City', neighborhood='North', phone='123', added='2026-12-04T12:00:00Z' WHERE cid='100'")
             con.execute("UPDATE places SET categories='Cafe', address='2 Sample Road, Another City', neighborhood='South', added='2026-12-03T12:00:00Z' WHERE cid='200'")
@@ -461,7 +696,7 @@ runpy.run_module('desktop_gui.runner', run_name='__main__')
         window = Window(self.path)
         try:
             self.wait_for(lambda: window.loader is None)
-            page = window.extracted_data
+            page = window.explore_page
             def check(choices, key):
                 item = next(choices.item(i) for i in range(choices.count()) if choices.item(i).data(Qt.ItemDataRole.UserRole) == key)
                 item.setCheckState(Qt.CheckState.Checked)
@@ -489,7 +724,8 @@ runpy.run_module('desktop_gui.runner', run_name='__main__')
             page.until.setText('2026-12-04 12:01')
             self.assertEqual(page.proxies[0].rowCount(), 1)
             self.assertEqual(page.proxies[1].rowCount(), 1)
-            self.assertEqual(window.proxies[0].rowCount(), 3)
+            self.assertEqual(window.proxies[0].rowCount(), 1)
+            self.assertIs(window.proxies, page.proxies)
             page.contacts['website'].setChecked(True)
             self.assertEqual(page.proxies[1].rowCount(), 0)
             page.contacts['website'].setChecked(False)
@@ -504,6 +740,7 @@ runpy.run_module('desktop_gui.runner', run_name='__main__')
             page.maximum.setValue(4)
             self.assertFalse(page.valid)
             page.reset()
+            page.use_all_columns()
             page.proxies[0].sort(BUSINESS_FIELDS.index('rating'), Qt.SortOrder.DescendingOrder)
             rows, fields = page.export_data()
             self.assertEqual([r['cid'] for r in rows], ['300', '100', '200'])
@@ -550,24 +787,25 @@ runpy.run_module('desktop_gui.runner', run_name='__main__')
         window = Window(self.path)
         try:
             self.wait_for(lambda: window.loader is None)
-            page = window.extracted_data
+            page = window.explore_page
             page.search.setText('Alpha')
             for fmt in ('CSV', 'TSV', 'JSON', 'HTML'):
                 page.format.setCurrentText(fmt)
                 target = self.path.with_name('export.' + fmt.lower())
-                with patch('desktop_gui.extracted_data.QFileDialog.getSaveFileName', return_value=(str(target), fmt)):
+                with patch('desktop_gui.explore.QFileDialog.getSaveFileName', return_value=(str(target), fmt)):
                     page.export(False)
                 self.assertTrue(target.exists())
                 self.assertIn('Alpha Clinic', target.read_text(encoding='utf-8-sig'))
                 self.assertNotIn('Beta Cafe', target.read_text(encoding='utf-8-sig'))
             page.tabs.setCurrentIndex(1)
+            page.use_all_columns()
             self.assertEqual(page.export_data()[0][0]['place_cid'], '100')
             # A CSV symlink must not be allowed to overwrite the source database.
             alias = self.path.with_name('source.csv')
             alias.symlink_to(self.path)
             page.format.setCurrentText('CSV')
             before = self.path.read_bytes()
-            with patch('desktop_gui.extracted_data.QFileDialog.getSaveFileName', return_value=(str(alias), 'CSV')), patch('desktop_gui.extracted_data.QMessageBox.warning') as warning:
+            with patch('desktop_gui.explore.QFileDialog.getSaveFileName', return_value=(str(alias), 'CSV')), patch('desktop_gui.explore.QMessageBox.warning') as warning:
                 page.export(False)
                 warning.assert_called_once()
             self.assertEqual(self.path.read_bytes(), before)

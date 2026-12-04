@@ -9,7 +9,6 @@ from __future__ import annotations
 import os
 import json
 from pathlib import Path
-import sqlite3
 import sys
 import tempfile
 import time
@@ -20,49 +19,10 @@ sys.path.insert(0, str(ROOT))
 
 from PySide6.QtWidgets import QApplication
 from desktop_gui.app import Window
-from google_maps_scraper.database import Database
 
 
-def create_demo(path):
-    database = Database(path)
-    database.close()
-    connection = sqlite3.connect(path)
-    try:
-        samples = [
-            ('Example Dental Studio', 'Dentist,Dental clinic', 4.8, 120),
-            ('Demo Family Dentistry', 'Dentist,Dental clinic', 4.6, 85),
-            ('Sample Health Centre', 'Medical clinic', 4.7, 64),
-            ('Example Coffee House', 'Cafe,Coffee shop', 4.5, 210),
-            ('Demo Design Office', 'Design agency', 4.9, 42),
-            ('Sample Bookshop', 'Book store', 4.8, 150),
-            ('Example City Dental', 'Dentist', 4.4, 97),
-            ('Demo Corner Cafe', 'Cafe', 4.6, 73),
-        ]
-        for index, (name, categories, rating, review_count) in enumerate(samples, 1):
-            connection.execute('''INSERT INTO places
-                (cid, name, categories, address, phone, phone_intl, email, website,
-                 rating, review_count, business_status, hours, description,
-                 neighborhood, owner_claimed, query, added)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''', (
-                f'demo-{index}', name, categories,
-                f'{index} Example Street, Example City',
-                f'+1 202-555-{100 + index:04d}', f'+1202555{100 + index:04d}',
-                f'demo{index}@example.com', f'https://example.com/business-{index}',
-                rating, review_count, 'OPERATIONAL',
-                'Monday–Friday: 09:00–17:00|Saturday: 10:00–14:00|Sunday: Closed',
-                'Fictional listing created solely to demonstrate the interface. No real business or customer data is shown.',
-                'Example District', 1, 'Demonstration dataset', '2026-12-04T12:00:00+00:00',
-            ))
-        connection.execute('''INSERT INTO reviews
-            (place_cid, review_id, reviewer_name, rating, text, date, owner_reply, added)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)''', (
-            'demo-1', 'demo-review-1', 'Demo reviewer', 5,
-            'Fictional review for interface demonstration.', 'Demo date',
-            'Fictional owner reply.', '2026-12-04T12:00:00+00:00',
-        ))
-        connection.commit()
-    finally:
-        connection.close()
+from desktop_gui.demo import create_demo
+from desktop_gui.area_geometry import AreaSelection
 
 
 def main():
@@ -73,7 +33,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='maps-explorer-demo-') as temporary:
         path = Path(temporary) / 'demo.sqlite3'
         create_demo(path)
-        window = Window(path)
+        window = Window(path, demo=True)
         window.resize(1600, 1000)
         window.show()
         deadline = time.monotonic() + 10
@@ -85,8 +45,13 @@ def main():
         if len(window.models[0].rows) != 8:
             raise RuntimeError('Unexpected demonstration dataset.')
         window.db_label.setText('DEMONSTRATION DATA · All businesses and contact details are fictional')
+        window.planner.setEnabled(True)
+        window.settings_page.setEnabled(True)
         window.category.setText('Dentists')
         window.location.setText('Example City')
+        window.settings_page.provider_source.setCurrentIndex(0)
+        window.selected_area_label = 'Example district'
+        window.prepare_area_scrape(AreaSelection(0, 0, 2), 'Dentists')
         window.tables[0].selectRow(0)
         window.dashboard.begin('Dentists in Example City')
         window.dashboard.accept_event({'type': 'jobs', 'total': 4})
@@ -103,31 +68,66 @@ def main():
         window.settings_page.model.setText('Your structured-output model')
         window.settings_page.mcp_config.setPlainText('Example MCP configuration (replace paths for your computer):\n' + json.dumps({
             'mcpServers': {'maps-planner': {'command': 'python', 'args': ['-m', 'desktop_gui.mcp_server'], 'cwd': '/path/to/project'}}}, indent=2))
-        window.extracted_data.source.setText('DEMONSTRATION DATA · All businesses and contact details are fictional')
-        window.extracted_data.update_data()
-        window.extracted_data.tables[0].selectRow(0)
+        window.explore_page.source.setText('DEMONSTRATION DATA · All businesses and contact details are fictional')
+        window.explore_page.update_data()
+        window.explore_page.tables[0].selectRow(0)
         for theme in ('Light', 'Dark'):
             window.theme_choice.blockSignals(True)
             window.theme_choice.setCurrentText(theme)
             window.theme_choice.blockSignals(False)
             window.apply_theme()
             app.processEvents()
+            window.pages_nav.setCurrentWidget(window.start_page)
+            app.processEvents()
+            window.grab().save(str(destination / f'{theme.lower()}-start.png'))
+            window.advanced_toggle.setChecked(True)
+            app.processEvents()
+            window.grab().save(str(destination / f'{theme.lower()}-advanced.png'))
+            window.advanced_toggle.setChecked(False)
+            window.pages_nav.setCurrentWidget(window.explore_page)
+            app.processEvents()
             output = destination / f'{theme.lower()}-theme.png'
             if not window.grab().save(str(output)):
                 raise RuntimeError(f'Could not save {output.name}')
             print(f'Captured {output.relative_to(ROOT)} with fictional data.')
-            window.pages_nav.setCurrentIndex(1)
+            window.explore_page.advanced_toggle.setChecked(True)
+            app.processEvents()
+            if not window.grab().save(str(destination / f'{theme.lower()}-explore-advanced.png')):
+                raise RuntimeError('Could not capture advanced Explore')
+            window.explore_page.advanced_toggle.setChecked(False)
+            window.explore_page.details_dialog.open_record(window.models[0].rows[0], window.models[0].fields)
+            app.processEvents()
+            if not window.explore_page.details_dialog.grab().save(str(destination / f'{theme.lower()}-details.png')):
+                raise RuntimeError('Could not capture business details')
+            window.explore_page.details_dialog.reject()
+            window.pages_nav.setCurrentWidget(window.dashboard)
             app.processEvents()
             output = destination / f'{theme.lower()}-batches.png'
             if not window.grab().save(str(output)):
                 raise RuntimeError('Could not capture batches')
-            for index, name in ((2, 'planner'), (3, 'settings'), (4, 'data')):
-                window.pages_nav.setCurrentIndex(index)
+            for page, name in ((window.planner, 'planner'), (window.settings_page, 'settings'), (window.area_research, 'research')):
+                window.pages_nav.setCurrentWidget(page)
                 app.processEvents()
                 output = destination / f'{theme.lower()}-{name}.png'
                 if not window.grab().save(str(output)):
                     raise RuntimeError('Could not capture planner/settings')
-            window.pages_nav.setCurrentIndex(0)
+            window.pages_nav.setCurrentWidget(window.area_research)
+            window.area_research.views.setCurrentIndex(1)
+            window.area_research.compare_name.setText('Example district')
+            window.area_research.clear_comparisons()
+            window.area_research.keep_comparison()
+            app.processEvents()
+            if not window.grab().save(str(destination / f'{theme.lower()}-statistics.png')):
+                raise RuntimeError('Could not capture statistics')
+            window.area_research.views.setCurrentIndex(0)
+            window.pages_nav.setCurrentWidget(window.start_page)
+            window.open_map_picker()
+            window.map_dialog.search.setText('Example district')
+            window.map_dialog.set_area(AreaSelection(0, 0, 2), 'Example district')
+            app.processEvents()
+            if not window.map_dialog.grab().save(str(destination / f'{theme.lower()}-map-dialog.png')):
+                raise RuntimeError('Could not capture map dialog')
+            window.map_dialog.reject()
         window.close()
     return 0
 

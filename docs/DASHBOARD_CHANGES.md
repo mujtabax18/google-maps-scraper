@@ -138,7 +138,7 @@ membership. It supports multiple categories (any/all), locations and neighborhoo
 plus rating ranges, review counts, contacts, status, batch and UTC dates. Locations
 match saved address/neighborhood text; they do not represent geographic boundaries.
 Exports use the visible columns and current sort/selection in CSV, TSV, JSON or HTML.
-See the [user guide](../GUI_README.md#extracted-data-workspace) for filter semantics.
+See the [user guide](../GUI_README.md#explore-simple-browsing-and-advanced-options) for filter semantics.
 
 Main files: `desktop_gui/extracted_data.py`, `app.py`, `data.py`, `themes.py`,
 `tests/test_desktop_gui.py`, the screenshot script and documentation. New tests
@@ -152,3 +152,20 @@ with combined filters and exports” in `git log` and use `git revert <commit-ha
 For a complete dashboard rollback, revert this workspace and the paste-and-start
 follow-up before reverting the three earlier parts. Keep private database/history
 backups and run the offline suite after any rollback.
+
+## Unified Explore (2026-12-04)
+
+The owner requested that Extracted data be merged into Explore, with simple controls
+first and row details in a dialog. The earlier separate-workspace description is
+historical. Current files are `desktop_gui/explore.py` and `desktop_gui/details.py`;
+`desktop_gui/extracted_data.py` and its separate navigation tab have been removed.
+
+Explore now provides basic search/category/rating with a large table. Advanced
+filters and column/export options are collapsed by default, and hidden active
+filters are summarized. Associated reviews inherit every business filter. Business
+and review rows open details dialogs on click/Enter; Ctrl/Shift keeps multi-select.
+Refresh remains manual/scoped, dialogs preserve scroll/copy selections, and exports
+support CSV/TSV/JSON/HTML. See GUI_README.md for current controls and default fields.
+
+Local verification is recorded in AI_DEVELOPMENT_LOG.md. The upstream scraper,
+CLI entry points, optional-Qt boundary and no-hosted-automation rule are unchanged.

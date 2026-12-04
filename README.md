@@ -9,7 +9,7 @@ This fork adds a PySide6 interface while preserving the original scraper and com
 [Attribution and AI disclosure](ATTRIBUTION.md) · [MIT license](LICENSE) ·
 [Legal and responsible use](LEGAL.md)
 
-![Light theme with fictional demonstration data](docs/screenshots/light-theme.png)
+![Simple Start page with fictional example inputs](docs/screenshots/light-start.png)
 
 ## Quick start for everyday users
 
@@ -32,6 +32,36 @@ open a terminal in the extracted folder. Alternatively:
 git clone https://github.com/mujtabax18/google-maps-scraper.git
 cd google-maps-scraper
 ```
+
+**Linux: first launch and every later launch**
+
+From the extracted project folder, run:
+
+```bash
+bash launch-gui.sh
+```
+
+The launcher creates `.venv` and installs the optional GUI dependencies on first
+use. Run the same command next time; no activation or reinstall is needed.
+Installation runs again only if requirements change or required imports are missing.
+First setup needs internet, Python 3.11+, and Python's `venv` support. A failed
+install can be retried with the same command. Keep the extracted folder in place.
+
+To explore without collecting anything:
+
+```bash
+bash launch-gui.sh --demo
+```
+
+The demo uses eight fictional businesses and one fictional review in a temporary
+database. Choose **View fictional data**. Extraction and AI tools are disabled;
+closing the demo discards its database. The regular app also has **Open fictional
+demo** on Start, which opens a separate window without changing your database.
+
+Linux setup and repeat launch were verified with Qt's offscreen platform on
+Python 3.14. This checks startup, not interaction with a physical desktop.
+
+**Manual setup (including Windows and macOS)**
 
 Create a virtual environment:
 
@@ -64,40 +94,58 @@ blocks activation, use `.venv\Scripts\python.exe` directly for installation and 
 
 ### 2. Find businesses
 
-1. Enter a **category** and **location**, such as `dentists` and your city.
-2. Keep **full business details** and **email extraction** enabled when you need them.
-   Review text is optional and may be unavailable in some regions.
+1. On **Start**, enter a **category** and **location**, such as `dentists` and your city.
+2. The defaults include full business details and email extraction. Open **Advanced**
+   to change those options or enable review text when available.
 3. Click **Start extraction**. **Extraction / batches** shows job progress and
    newly found / already-saved listings. **Activity** retains diagnostic output.
 4. Click **Refresh all** to display the results saved so far. The screen does not
    refresh automatically, including when an extraction finishes.
 5. Click **Stop and save progress** when you want to stop; wait for the scraper to finish saving.
 
-You can also enter a free search instead of category and location. **Wider coverage**
+Under **Start → Advanced**, you can also enter a free search instead of category and location. **Wider coverage**
 uses the upstream grid search and requires category and location. It increases
 coverage but does not guarantee every listing.
 
+### Choose your area
+
+On **Start**, click **Choose area on map**. OpenStreetMap loads in a large dialog:
+search for a place, drag or click to position your pin, zoom with the mouse wheel,
+and adjust **Radius** in kilometres. Click **Use this area**, then **Start extraction**.
+There are no coordinate or provider fields in the dialog. Grid searches can return
+listings outside the circle; statistics filter saved records by distance.
+
+**Area research** shows saved business counts, categories, density, ratings and
+area comparisons. Optional OSM observations and paid Google Places settings/keys
+are under **Settings → Maps and optional data providers**. The existing scraper
+remains the extraction default. Optional Google requests return at most 20 results
+per click; Google results are kept separate from the OSM map. No keys or paid
+results are saved or exported. See the [map and area guide](GUI_README.md#choose-an-area-on-the-map).
+Counts describe available records, not market demand or saturation.
+
 ### 3. Filter, inspect, and export
 
-Open **Extracted data** for the full filtering workspace. Check multiple categories,
-enter locations separated by semicolons, combine the other filters, then select
-columns and export as CSV, TSV, JSON or HTML. Business filters also restrict the
-associated reviews. The existing **Explore** controls below remain available.
+Open **Explore** for all saved businesses and associated reviews. The table fills
+most of the page. Search, category and minimum rating are visible; expand
+**Advanced filters** only when you need more control.
 
 | Action | How to use it |
 | --- | --- |
-| Browse categories | Choose a database category from **Categories**. Each entry shows its business count. |
-| Show every category | Choose **All categories**. |
-| Search | Type a name, address, phone number, email, or another value into the search field. |
-| Refine results | Combine category, minimum rating, contact availability, and business status filters. |
-| Sort | Click a column heading. Click again to reverse the order. Numeric fields sort numerically. |
-| Read details | Select a business. Its available fields appear in the full-width details panel. |
-| Refresh one business | Click **Refresh selected** to reload that business and its reviews from the database. |
-| Refresh everything | Click **Refresh all** to reload businesses, reviews, and categories from the database. |
-| Open Google Maps | Click **Open externally**, or double-click a business, to use the OS default browser. |
-| Export matching rows | Choose **Export filtered** and save CSV or JSON. Current filters and sorting are respected. |
-| Export specific rows | Select rows with Ctrl/Shift, then choose **Export selected**. |
-| Copy | Use **Copy selected** for table rows, or select text in business details and copy normally. |
+| Browse categories | Choose a counted category, or **All categories**. |
+| Search | Type a name, address, phone, email or another business value. |
+| Advanced filtering | Expand **Advanced filters** for multiple categories/locations, neighborhoods, contacts, rating range, review counts, status, batch and discovery dates. Collapsing keeps your filters. |
+| Sort | Click a column heading; numeric fields sort numerically. |
+| Read details | Click a business or review row to open its details in a separate dialog. |
+| Refresh one record | Use **Refresh selected**, or **Refresh saved details** in the dialog. |
+| Refresh everything | Use **Refresh all** to reload businesses, reviews and categories from SQLite. |
+| Open Google Maps | Choose **Open Google Maps** in the business details dialog. |
+| Export | Open **Export…** and choose matching or selected rows. CSV is the default; Advanced filters includes TSV/JSON/HTML and column choices. |
+| Select several rows | Ctrl/Shift-click rows; this selects rows without opening dialogs. |
+| Copy | Use **Copy selected**, or select/copy text in the details dialog. |
+
+The former Extracted data page is merged into Explore. All business filters also
+restrict associated reviews and filtered exports. A few useful columns appear by
+default; all fields remain available in dialogs and under Advanced filters.
 
 Refresh buttons read saved data; they do not run another Google search. To repeat
 completed extraction jobs, enable **Revisit completed searches** before starting.
@@ -113,8 +161,10 @@ See the [complete GUI guide](GUI_README.md) for details and troubleshooting.
 - Optional AI search planning: browser copy/paste, OpenAI API, or a local MCP host.
   AI produces JSON search plans; the original scraper collects results.
 - Database-wide category discovery, exact category filtering, search, and numeric sorting.
-- A dedicated extracted-data workspace with multiple categories, locations and
-  neighborhoods, combined filters, selectable columns, and CSV/TSV/JSON/HTML exports.
+- One Explore workspace with basic controls, optional advanced filters, selected
+  export columns, CSV/TSV/JSON/HTML exports and on-demand business/review dialogs.
+- A simple map dialog on Start with location search, pan/zoom, draggable pin and
+  kilometre radius, plus area statistics/comparisons and optional providers in Settings.
 - Manual refresh controls and stable details scrolling/text selection.
 - External links that follow the OS browser association. There is no embedded browser.
 - Offline tests, reproducible screenshots, and contributor instructions.
@@ -130,11 +180,12 @@ with a temporary demonstration database.
 
 | Page | Purpose |
 | --- | --- |
-| **Extracted data** | Separate business/review workspace with multiple categories, locations, neighborhoods, combined filters, column selection and CSV/TSV/JSON/HTML exports. |
-| **Explore** | Existing search controls, manually refreshed businesses/reviews, details and exports. Added UTC discovery-date filters. |
+| **Start** | Category, location, Choose area on map dialog and Start extraction, with optional controls under Advanced. |
+| **Area research** | Businesses within the area chosen on Start, descriptive statistics and comparisons. Provider configuration lives in Settings. |
+| **Explore** | Large business/review tables, basic search/category/rating, expandable advanced filters, details dialogs and exports. |
 | **Extraction / batches** | Current search, job progress, new/existing listings, stop control, dated history and your result assessments. |
 | **AI planner** | Translate a request into JSON, review its searches, run them sequentially, and save responses and ratings locally. |
-| **Settings** | Optional API model/session key, browser AI URL and local MCP host configuration. |
+| **Settings** | Map/data providers, optional Google Places key and explicit provider requests, plus AI model/key, browser AI URL and local MCP configuration. |
 
 Select a batch and choose **Show selected batch in Explore** to filter its saved
 businesses, associated reviews and filtered exports. **Refresh all** still loads

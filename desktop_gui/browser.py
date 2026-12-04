@@ -6,7 +6,9 @@ from PySide6.QtCore import QProcess, QUrl
 from PySide6.QtGui import QDesktopServices
 
 
-def open_in_default_browser(url: QUrl, parent, on_error):
+def open_in_default_browser(url: QUrl | str, parent, on_error):
+    # Rich-text links emit QUrl; map/settings signals emit plain URL strings.
+    url = QUrl(url)
     if url.scheme().lower() not in ('http', 'https'):
         on_error()
         return
