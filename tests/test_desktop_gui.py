@@ -357,6 +357,53 @@ runpy.run_module('desktop_gui.runner', run_name='__main__')
         finally:
             db.close()
 
+    def test_planner_preview_is_required_and_queue_uses_original_runner(self):
+        from test_planning import PLAN
+        window = Window(self.path)
+        try:
+            self.wait_for(lambda: window.loader is None)
+            planner = window.planner
+            planner.request.setPlainText('Find fictional businesses')
+            planner.response.setPlainText(json.dumps(PLAN))
+            with patch.object(window, 'start_run') as start:
+                planner.run_reviewed()
+                start.assert_not_called()
+            self.assertIsNotNone(planner.validate())
+            planner.response.insertPlainText(' invalid')
+            with patch.object(window, 'start_run') as start:
+                planner.run_reviewed()
+                start.assert_not_called()
+            planner.response.setPlainText(json.dumps(PLAN))
+            planner.validate()
+            key = planner.plan_id
+            window.build_arguments = lambda: ['-u', '-m', 'desktop_gui.runner', 'report', '--db', str(self.path), '--direct']
+            planner.run_reviewed()
+            self.wait_for(lambda: len(window.dashboard.history.rows()) == 2 and not window.plan_queue and window.process.state() == QProcess.ProcessState.NotRunning)
+            self.assertEqual({r['plan_id'] for r in window.dashboard.history.rows()}, {key})
+            self.assertEqual({r['search'] for r in window.dashboard.history.rows()}, {'Dentists in Example City', 'bookshops in Example City'})
+            self.assertEqual(len(window.models[0].rows), 3)
+            self.assertTrue(window.start.isEnabled())
+        finally:
+            window.close()
+
+    def test_mcp_inbox_import_needs_validation_and_never_starts_search(self):
+        from desktop_gui.mcp_inbox import inbox_history
+        from test_planning import PLAN
+        with patch.dict(os.environ, {'MAPS_EXPLORER_INBOX': str(self.path.with_name('inbox.sqlite3'))}):
+            inbox_history().save_plan('MCP', 'Fictional request', json.dumps(PLAN), PLAN)
+            window = Window(self.path)
+            try:
+                self.wait_for(lambda: window.loader is None)
+                with patch.object(window, 'start_run') as start:
+                    window.planner.load_inbox()
+                    window.planner.load_inbox()
+                    self.assertEqual(window.planner.saved.count(), 1)
+                    window.planner.load_saved()
+                    window.planner.run_reviewed()
+                    start.assert_not_called()
+            finally:
+                window.close()
+
     def test_maps_link_uses_exact_identity(self):
         self.assertEqual(maps_url({'cid': '123'}), 'https://maps.google.com/?cid=123')
         self.assertIn('query_place_id=ChIJ123', maps_url({'name': 'Cafe & Co', 'place_id': 'ChIJ123'}))

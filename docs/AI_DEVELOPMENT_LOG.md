@@ -197,3 +197,36 @@ unavailable. Human requirements and generated implementation are separate roles.
 - Limits: offline Linux checks only; no live extraction, browser launch or other
   platform verification. History starts with new GUI runs and is not a full
   result snapshot. Job completion does not imply exhaustive Maps coverage.
+
+## 2026-12-04 — Optional planning, part 2 (local only)
+
+**Direction/identity:** Continues the owner's request for optional AI used only to
+translate intentions into JSON. OpenAI Codex, session identified as GPT-6-based;
+exact model identifier unavailable. No independent audit or manual authorship claimed.
+
+- Added planning.py, planner_ui.py and mcp_inbox.py; wired new pages and sequential
+  plan execution into app.py. Preserved original scraper, command entry points,
+  optional Qt boundary, explicit refresh and existing extraction controls.
+- A strict 1–20-search JSON contract permits only category/location/query and
+  rationale. Browser prompts require no API account. API uses the Responses
+  endpoint, structured output and store:false; only entered intention/schema are
+  sent, keys remain in session memory/environment. No paid/live calls performed.
+- Saved local intentions/responses (including invalid responses and error
+  summaries), plan-to-batch links and human assessments. No AI quality verdicts
+  or fabricated business imports. Stop/error/halts cancel queued searches.
+- Added tests/test_planning.py and planner/queue/inbox integration tests.
+  `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`: 23 passed.
+  API tests stub the HTTP boundary, covering schema/request serialization, timeout,
+  refusal/incomplete results, 429/network errors and redacted error messages. These
+  checks do not establish real provider compatibility or network behavior.
+- Read OpenAI first-integration guidance and Postman simulation skill; chose
+  existing unittest checks for local contract logic, without creating/uploading a
+  simulation or claiming simulated HTTP transport verification.
+- Official contract references inspected: https://developers.openai.com/api/reference/resources/responses/methods/create
+  and https://developers.openai.com/api/docs/guides/structured-outputs .
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: generated
+  fictional Explore/batches/planner/settings images in both themes. Inspected new
+  planner/settings images; screenshot settings replace machine paths with examples.
+- Affected: GUI planning/inbox/app modules, GUI/planning tests, screenshot script
+  and PNGs, GUI_README.md, CHANGELOG.md and this log. MCP installation and protocol
+  verification are the next separate part. No push or hosted automation.

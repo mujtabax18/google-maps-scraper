@@ -138,3 +138,60 @@ database. It records GUI runs from this version onward; it cannot reconstruct
 previous runs or CLI-only run membership. It stores listing identities and names,
 not a second full copy of scraped details. Back it up with your database; do not
 commit it. The original scraper database is still read-only when browsing.
+
+## Optional AI planner and browser workflow
+
+AI converts your intentions into JSON searches. It does not scrape Maps, invent
+business records, choose executable commands or replace the scraper. The app works
+without AI, an OpenAI account, or the optional MCP dependencies.
+
+For browser planning without an API key:
+
+1. On **AI planner**, describe the businesses and locations you want.
+2. Choose **Copy browser prompt**. Open your preferred AI website with **Open AI
+   in browser**, then paste the prompt yourself. Settings defaults to ChatGPT.
+3. Ask the browser AI for the JSON response, then paste it back into the app.
+   Use **Validate and save response**. Replies wrapped in a JSON code fence work.
+4. Read the preview and rationale. Check your extraction settings on Explore.
+5. Choose **Run reviewed plan**. Searches run sequentially as separate batches,
+   linked to the saved plan. Stop cancels the remaining queue and cooperatively
+   stops the current search. Failures/halts also cancel the remaining queue.
+
+You can use a browser service's available free tier; its account rules and usage
+limits still apply. Copying a prompt does not send it anywhere automatically.
+The app accepts search-plan JSON, rather than browser-generated business lists.
+A manually written plan works too:
+
+```json
+{
+  "searches": [
+    {"category": "Dentists", "location": "Example City", "query": ""},
+    {"category": "", "location": "", "query": "bookshops in Example City"}
+  ],
+  "rationale": "Two focused Maps searches; review the results for relevance."
+}
+```
+
+Use either category + location or a free query per search, with 1–20 distinct
+searches. Plans reject unknown fields, missing values, command flags and oversized
+text. Free-query plans require Wider coverage to be off. Extraction options remain
+under your control in Explore. Revisit completed searches still governs whether
+upstream search jobs are skipped. A completed batch can therefore find zero listings.
+
+For **OpenAI API** planning, enter your structured-output-capable model and a
+session-only API key in **Settings**, or set `OPENAI_API_KEY` outside the app.
+Choose **Generate with OpenAI API (paid)** to send the entered planning request and
+JSON schema to OpenAI's Responses API. No saved business data is included and the
+request sets `store: false`. Your provider's data policies still apply. The key
+is never written to settings or history. Network calls run in a background thread
+with a 45-second timeout and no automatic retry. The UI remains available; closing
+or changing databases waits for the planning request to finish.
+
+Browser/manual replies (including invalid replies), API planning replies and API
+error summaries are kept in the private sidecar, alongside the original intention,
+validated plan, UTC timestamp, source and your Good / Needs work rating and notes.
+Use the plan-history controls to reload a response; validate it again before
+running. Do not put secrets in your prompt or pasted replies: that text is saved
+locally. Batch records link to plans, while scraped details stay in the original
+scraper database. There is no automatic AI judgment of business quality; assessments
+are yours to make after inspecting results.

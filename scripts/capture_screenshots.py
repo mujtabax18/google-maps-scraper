@@ -7,6 +7,7 @@ Never reads user business data or writes appearance preferences.
 from __future__ import annotations
 
 import os
+import json
 from pathlib import Path
 import sqlite3
 import sys
@@ -94,6 +95,14 @@ def main():
             {'cid': 'demo-2', 'name': 'Demo Family Dentistry', 'is_new': False}]})
         window.dashboard.accept_event({'type': 'checkpoint', 'query': 'Example cell', 'status': 'done'})
         window.dashboard.finish('Stopped')
+        plan = {'searches': [{'category': 'Dentists', 'location': 'Example City', 'query': ''}],
+                'rationale': 'One fictional example search. Review coverage after extraction.'}
+        window.planner.request.setPlainText('Find dentists in Example City')
+        window.planner.response.setPlainText(json.dumps(plan, indent=2))
+        window.planner.validate()
+        window.settings_page.model.setText('Your structured-output model')
+        window.settings_page.mcp_config.setPlainText('Example MCP configuration (replace paths for your computer):\n' + json.dumps({
+            'mcpServers': {'maps-planner': {'command': 'python', 'args': ['-m', 'desktop_gui.mcp_server'], 'cwd': '/path/to/project'}}}, indent=2))
         for theme in ('Light', 'Dark'):
             window.theme_choice.blockSignals(True)
             window.theme_choice.setCurrentText(theme)
@@ -109,6 +118,12 @@ def main():
             output = destination / f'{theme.lower()}-batches.png'
             if not window.grab().save(str(output)):
                 raise RuntimeError('Could not capture batches')
+            for index, name in ((2, 'planner'), (3, 'settings')):
+                window.pages_nav.setCurrentIndex(index)
+                app.processEvents()
+                output = destination / f'{theme.lower()}-{name}.png'
+                if not window.grab().save(str(output)):
+                    raise RuntimeError('Could not capture planner/settings')
             window.pages_nav.setCurrentIndex(0)
         window.close()
     return 0

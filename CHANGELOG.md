@@ -63,3 +63,11 @@ See [docs/AI_DEVELOPMENT_LOG.md](docs/AI_DEVELOPMENT_LOG.md) for validation evid
   discovery notifications, job progress, cooperative stop and persistent batch history.
 - Added batch/date-time filtering, new/existing counts and user result assessments.
 - Kept core scraper files, manual refresh, category semantics and themes intact.
+
+## Dashboard additions, part 2 — 2026-12-04
+
+- Added optional AI planner and Settings pages, browser prompt/copy-paste planning,
+  strict JSON validation, previews and sequential searches through the original runner.
+- Added optional OpenAI Responses API planning with session-only keys, background
+  requests, sanitized errors and locally saved responses/assessments.
+- Added private MCP inbox import; the optional server is delivered in part 3.

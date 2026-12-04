@@ -1,0 +1,258 @@
+"""Planning and settings pages; all extraction requires an explicit user action."""
+import json
+import sys
+from pathlib import Path
+from PySide6.QtCore import QThread, Signal, QUrl
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QPlainTextEdit,
+    QLineEdit, QPushButton, QComboBox, QApplication,
+)
+from .planning import browser_prompt, validate_plan, openai_response
+
+
+class SettingsPage(QWidget):
+    def __init__(self, preferences):
+        super().__init__()
+        self.preferences = preferences
+        layout = QVBoxLayout(self)
+        title = QLabel('Optional AI settings')
+        title.setObjectName('title')
+        layout.addWidget(title)
+        hint = QLabel('AI prepares search text only. Manual extraction and browser copy/paste work without an API key.\nOpenAI API calls may incur charges. Only your planning request and schema are sent, not your saved businesses.\nAPI keys stay in memory for this session or come from OPENAI_API_KEY; they are never saved in preferences or history.')
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        form = QFormLayout()
+        self.model = QLineEdit(str(preferences.value('ai/model', '')))
+        self.model.setPlaceholderText('Your OpenAI model supporting structured outputs')
+        self.key = QLineEdit()
+        self.key.setEchoMode(QLineEdit.EchoMode.Password)
+        self.key.setPlaceholderText('Session only · or use OPENAI_API_KEY')
+        self.browser = QLineEdit(str(preferences.value('ai/browser', 'https://chatgpt.com/')))
+        form.addRow('OpenAI model', self.model)
+        form.addRow('API key', self.key)
+        form.addRow('Browser AI website', self.browser)
+        layout.addLayout(form)
+        save = QPushButton('Save model and browser preference')
+        save.clicked.connect(self.save)
+        layout.addWidget(save)
+        clear = QPushButton('Clear session API key')
+        clear.clicked.connect(self.key.clear)
+        layout.addWidget(clear)
+        self.message = QLabel()
+        layout.addWidget(self.message)
+        layout.addWidget(QLabel('Local MCP connection · optional installation: python -m pip install -r requirements-mcp.txt'))
+        self.mcp_config = QPlainTextEdit()
+        self.mcp_config.setReadOnly(True)
+        self.mcp_config.setPlainText(json.dumps({'mcpServers': {'maps-planner': {
+            'command': sys.executable, 'args': ['-m', 'desktop_gui.mcp_server'],
+            'cwd': str(Path(__file__).resolve().parents[1])}}}, indent=2))
+        layout.addWidget(self.mcp_config)
+        hint = QLabel('Copy this configuration into a compatible local MCP host. The server provides the plan schema, validates plans and saves them to a private inbox.\nUse Load MCP inbox on AI planner to review a saved plan. It cannot start scraping or read your business database. Hosted OpenAI remote MCP needs a reachable HTTP server; this local stdio server is for desktop MCP hosts.')
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        layout.addStretch()
+
+    def save(self):
+        url = QUrl(self.browser.text().strip())
+        if url.scheme() != 'https' or not url.host() or url.userInfo():
+            self.message.setText('Use an HTTPS browser URL without credentials.')
+            return
+        self.preferences.setValue('ai/model', self.model.text().strip())
+        self.preferences.setValue('ai/browser', url.toString())
+        self.message.setText('Saved model and browser preference. API key remains session-only.')
+
+
+class PlannerWorker(QThread):
+    result = Signal(str)
+    failed = Signal(str)
+
+    def __init__(self, text, model, key):
+        super().__init__()
+        self.text, self.model, self.key = text, model, key
+
+    def run(self):
+        try:
+            self.result.emit(openai_response(self.text, self.model, self.key))
+        except Exception as exc:
+            self.failed.emit(str(exc))
+        finally:
+            self.key = ''
+
+
+class PlannerPage(QWidget):
+    run_plan = Signal(object, str)
+    open_url = Signal(QUrl)
+
+    def __init__(self, history, settings):
+        super().__init__()
+        self.history, self.settings = history, settings
+        self.worker = None
+        self.plan_id = None
+        self.saved_response = None
+        self.saved_request = None
+        layout = QVBoxLayout(self)
+        title = QLabel('AI search planner · optional')
+        title.setObjectName('title')
+        layout.addWidget(title)
+        hint = QLabel('1. Describe your search. 2. Generate a browser prompt or use OpenAI API. 3. Paste and validate JSON.\n4. Review the searches, then run the plan with your Explore extraction settings. AI never supplies business records.')
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        self.request = QPlainTextEdit()
+        self.request.setPlaceholderText('Example: Find dentists and bookshops in Example City. Split this into precise Maps searches.')
+        self.request.setMaximumHeight(110)
+        layout.addWidget(self.request)
+        buttons = QHBoxLayout()
+        for title, callback in [('Copy browser prompt', self.copy_prompt), ('Open AI in browser', self.open_browser), ('Generate with OpenAI API (paid)', self.generate), ('Load MCP inbox', self.load_inbox)]:
+            button = QPushButton(title)
+            button.clicked.connect(callback)
+            buttons.addWidget(button)
+            if title.startswith('Generate'):
+                self.generate_button = button
+        layout.addLayout(buttons)
+        self.response = QPlainTextEdit()
+        self.response.setPlaceholderText('Paste the JSON plan returned by your browser AI, or write a plan manually. No business list import.')
+        layout.addWidget(self.response, 1)
+        self.preview = QPlainTextEdit()
+        self.preview.setReadOnly(True)
+        self.preview.setPlaceholderText('Validated searches and rationale appear here before you run anything.')
+        layout.addWidget(self.preview, 1)
+        controls = QHBoxLayout()
+        for title, callback in [('Validate and save response', self.validate), ('Run reviewed plan', self.run_reviewed)]:
+            button = QPushButton(title)
+            button.clicked.connect(callback)
+            controls.addWidget(button)
+        layout.addLayout(controls)
+        self.message = QLabel()
+        self.message.setWordWrap(True)
+        layout.addWidget(self.message)
+        history_row = QHBoxLayout()
+        self.saved = QComboBox()
+        history_row.addWidget(self.saved, 1)
+        for title, callback in [('Reload plan history', self.reload), ('Load saved response', self.load_saved)]:
+            button = QPushButton(title)
+            button.clicked.connect(callback)
+            history_row.addWidget(button)
+        layout.addLayout(history_row)
+        review = QHBoxLayout()
+        self.quality = QComboBox()
+        self.quality.addItems(['Unrated', 'Good', 'Needs work'])
+        self.notes = QLineEdit()
+        self.notes.setPlaceholderText('Was this search plan useful? Save your assessment here.')
+        save = QPushButton('Save plan assessment')
+        save.clicked.connect(self.review)
+        review.addWidget(self.quality)
+        review.addWidget(self.notes, 1)
+        review.addWidget(save)
+        layout.addLayout(review)
+        self.reload()
+
+    def copy_prompt(self):
+        try:
+            QApplication.clipboard().setText(browser_prompt(self.request.toPlainText()))
+            self.message.setText('Prompt copied. Paste it in your browser AI, then paste its JSON response below.')
+        except ValueError as exc:
+            self.message.setText(str(exc))
+
+    def open_browser(self):
+        url = QUrl(self.settings.browser.text().strip())
+        if url.scheme() == 'https' and url.host() and not url.userInfo():
+            self.open_url.emit(url)
+        else:
+            self.message.setText('Set a valid HTTPS AI website in Settings.')
+
+    def validate(self, source='Browser / manual'):
+        # clicked(bool) must not become the source label.
+        source = source if isinstance(source, str) else 'Browser / manual'
+        raw, text = self.response.toPlainText(), self.request.toPlainText()
+        try:
+            plan = validate_plan(raw)
+        except ValueError as exc:
+            self.history.save_plan(source, text, raw, None)
+            self.message.setText(str(exc) + ' Response saved locally for review.')
+            self.preview.clear()
+            self.plan_id = None
+            self.reload()
+            return None
+        self.plan_id = self.history.save_plan(source, text, raw, plan)
+        self.saved_response, self.saved_request = raw, text
+        self.preview.setPlainText('\n'.join(f"{i}. {s['query'] or s['category'] + ' in ' + s['location']}" for i, s in enumerate(plan['searches'], 1)) + '\n\n' + plan['rationale'])
+        self.message.setText('Plan validated and saved. Review every search before running.')
+        self.reload()
+        return plan
+
+    def run_reviewed(self):
+        if not self.plan_id or self.response.toPlainText() != self.saved_response or self.request.toPlainText() != self.saved_request:
+            self.message.setText('Validate the current response and review the preview first.')
+            return
+        self.run_plan.emit(validate_plan(self.saved_response), self.plan_id)
+
+    def generate(self):
+        if self.worker:
+            return
+        text = self.request.toPlainText()
+        try:
+            browser_prompt(text)
+        except ValueError as exc:
+            self.message.setText(str(exc))
+            return
+        self.worker = PlannerWorker(text, self.settings.model.text(), self.settings.key.text())
+        self.worker.result.connect(self.api_result)
+        self.worker.failed.connect(self.api_failed)
+        self.worker.finished.connect(self.worker_finished)
+        self.generate_button.setEnabled(False)
+        self.request.setReadOnly(True)
+        self.message.setText('Requesting a search plan from OpenAI… No extraction has started.')
+        self.worker.start()
+
+    def api_result(self, raw):
+        self.response.setPlainText(raw)
+        self.validate('OpenAI API')
+
+    def api_failed(self, message):
+        self.history.save_plan('OpenAI API error', self.request.toPlainText(), message, None)
+        self.message.setText(message)
+        self.reload()
+
+    def worker_finished(self):
+        self.worker.deleteLater()
+        self.worker = None
+        self.generate_button.setEnabled(True)
+        self.request.setReadOnly(False)
+
+    def reload(self):
+        self.saved.clear()
+        for row in self.history.plans():
+            self.saved.addItem(f"{row['created']} · {row['source']} · {row['quality']} · {row['request'][:65]}", row)
+
+    def load_saved(self):
+        row = self.saved.currentData()
+        if row:
+            self.request.setPlainText(row['request'])
+            self.response.setPlainText(row['response'])
+            self.plan_id = None
+            self.preview.clear()
+            self.quality.setCurrentText(row['quality'])
+            self.notes.setText(row['notes'])
+            self.message.setText('Saved response loaded. Validate again before running.')
+
+    def review(self):
+        row = self.saved.currentData()
+        if row:
+            self.history.review('plans', row['id'], self.quality.currentText(), self.notes.text())
+            self.reload()
+            self.message.setText('Plan assessment saved.')
+
+    def load_inbox(self):
+        # Imported lazily so ordinary GUI/CLI users never need the MCP package.
+        from .mcp_inbox import inbox_history
+        incoming = inbox_history().plans()
+        known = {(r['request'], r['response']) for r in self.history.plans()}
+        count = 0
+        for row in incoming:
+            if (row['request'], row['response']) not in known:
+                plan = validate_plan(row['response'])
+                self.history.save_plan('MCP inbox', row['request'], row['response'], plan)
+                known.add((row['request'], row['response']))
+                count += 1
+        self.reload()
+        self.message.setText(f'Loaded {count} new MCP plans. Select one in history, load it and validate before running.')

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import (
     QAbstractTableModel, QModelIndex, QProcess, QSortFilterProxyModel,
-    Qt, QThread, QUrl, Signal, QSettings,
+    Qt, QThread, QUrl, Signal, QSettings, QTimer,
 )
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from .dashboard import Dashboard
+from .planner_ui import PlannerPage, SettingsPage
 from .telemetry import PREFIX
 from .timefilter import parse_time
 from .browser import open_in_default_browser
@@ -184,6 +185,13 @@ class Window(QMainWindow):
         self.dashboard.batch_selected.connect(self.filter_batch)
         self.pages_nav.addTab(self.dashboard, 'Extraction / batches')
         self.batch_id = None
+        self.plan_queue = []
+        self.settings_page = SettingsPage(self.preferences)
+        self.planner = PlannerPage(self.dashboard.history, self.settings_page)
+        self.planner.open_url.connect(self.open_url)
+        self.planner.run_plan.connect(self.run_plan)
+        self.pages_nav.addTab(self.planner, 'AI planner')
+        self.pages_nav.addTab(self.settings_page, 'Settings')
         sidebar = QWidget()
         sidebar.setObjectName('sidebar')
         side = QVBoxLayout(sidebar)
@@ -506,8 +514,8 @@ class Window(QMainWindow):
         self.stats.setText(f'{self.proxies[0].rowCount():,} / {len(self.models[0].rows):,} businesses  ·  {self.proxies[1].rowCount():,} / {len(self.models[1].rows):,} reviews  ·  Click a column to sort; double-click a business for Maps')
 
     def choose_database(self):
-        if self.loader is not None:
-            self.statusBar().showMessage('Database is loading; try again in a moment.')
+        if self.loader is not None or self.planner.worker is not None:
+            self.statusBar().showMessage('Wait for database loading or AI planning to finish before switching databases.')
             return
         path, _ = QFileDialog.getOpenFileName(self, 'Open scraper database', str(self.db_path.parent), 'SQLite databases (*.sqlite3 *.sqlite *.db);;All files (*)')
         if path:
@@ -515,7 +523,11 @@ class Window(QMainWindow):
             from .history import History
             self.dashboard.history = History(self.db_path)
             self.dashboard.reload()
+            self.planner.history = self.dashboard.history
+            self.planner.plan_id = None
+            self.planner.reload()
             self.batch_id = None
+            self.batch_label.setText('All batches')
             self.current = None
             self._details_key = None
             self._details_html = None
@@ -628,16 +640,35 @@ class Window(QMainWindow):
         args += ['--proxy-file', str(Path(proxy).expanduser().resolve())] if proxy else ['--direct']
         return args
 
-    def start_run(self):
+    def run_plan(self, plan, plan_id):
+        if self.process.state() != QProcess.ProcessState.NotRunning or self.plan_queue:
+            self.planner.message.setText('An extraction is already running. Stop it or wait before running another plan.')
+            return
+        if self.grid.isChecked() and any(s['query'] for s in plan['searches']):
+            self.planner.message.setText('This plan contains free queries. Turn off Wider coverage in Explore before running it.')
+            return
+        self.plan_queue = [(search, plan_id) for search in plan['searches']]
+        self.next_planned_search()
+
+    def next_planned_search(self):
+        if not self.plan_queue:
+            return
+        search, plan_id = self.plan_queue.pop(0)
+        for widget, key in ((self.category, 'category'), (self.location, 'location'), (self.query, 'query')):
+            widget.setText(search[key])
+        self.start_run(plan_id=plan_id)
+
+    def start_run(self, _checked=False, plan_id=None):
         try:
             args = self.build_arguments()
         except ValueError as exc:
+            self.plan_queue.clear()
             QMessageBox.information(self, 'Search details needed', str(exc))
             return
         self.halted = self.stopping = False
         self.output_tail = self.event_buffer = ''
         search = self.query.text().strip() or f'{self.category.text().strip()} in {self.location.text().strip()}'
-        self.dashboard.begin(search)
+        self.dashboard.begin(search, plan_id)
         self.pages_nav.setCurrentIndex(1)
         self.set_running(True)
         self.logs.appendPlainText('\nStarting extraction. Existing data and resume state are retained.\n')
@@ -652,6 +683,7 @@ class Window(QMainWindow):
         self.open_db.setEnabled(not running and self.loader is None)
 
     def stop_run(self):
+        self.plan_queue.clear()
         if self.process.state() != QProcess.ProcessState.NotRunning:
             self.stopping = True
             self.process.write(b'stop\n')
@@ -687,9 +719,14 @@ class Window(QMainWindow):
         if self.dashboard.active:
             self.dashboard.finish(message)
         self.statusBar().showMessage(message + ' · use Refresh all to load saved results')
+        if code == 0 and exit_status == QProcess.ExitStatus.NormalExit and not self.stopping and not self.halted and self.plan_queue:
+            QTimer.singleShot(0, self.next_planned_search)
+        else:
+            self.plan_queue.clear()
 
     def process_error(self, error):
         if error == QProcess.ProcessError.FailedToStart:
+            self.plan_queue.clear()
             self.set_running(False)
             if self.dashboard.active:
                 self.dashboard.finish('Failed to start')
@@ -699,6 +736,9 @@ class Window(QMainWindow):
         if self.process.state() != QProcess.ProcessState.NotRunning:
             self.stop_run()
             QMessageBox.information(self, 'Saving extraction', 'Stop requested. Wait for extraction to finish saving, then close the window.')
+            event.ignore()
+        elif self.planner.worker is not None:
+            self.statusBar().showMessage('Waiting for the AI request to finish (network timeout is 45 seconds). Close again afterwards.')
             event.ignore()
         elif self.loader is not None:
             self.statusBar().showMessage('Finishing database read; close again in a moment.')
