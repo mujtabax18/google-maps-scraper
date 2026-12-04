@@ -1254,3 +1254,28 @@ separately attributed.
   user paths, credential-like tokens, unexpected email domains or private/export
   artifacts were found. All 14 changed staged PNGs lack text/EXIF metadata.
   Whitespace and preserved-core/license checks passed. The roadmap PDF is excluded.
+
+## 2026-12-04 — Optional Explore graphs dashboard
+
+**Human direction:** Add a professional graphs page under Explore, with multiple
+chart styles; do not alter other application features.
+**AI identity:** OpenAI ChatGPT, GPT-6.2.
+
+- Added `desktop_gui/graphs.py`, `graph_chart.py`, and `graph_data.py`; the existing
+  Explore workspace only gains a tab and a connection to its filtered snapshot.
+  The dashboard uses read-only in-memory data and existing Qt Essentials, preserving
+  the existing Statistics tab, filter and refresh behavior, scraper, CLI and license.
+- Added `tests/test_graph_data.py` and a GUI regression in `tests/test_desktop_gui.py`.
+  Updated `GUI_README.md`, `CHANGELOG.md` and the fictional screenshot generator.
+- `python -m unittest discover -s tests -p test_graph_data.py -v`: 3 passed.
+  `python -m compileall -q desktop_gui/graphs.py desktop_gui/graph_chart.py
+  desktop_gui/graph_data.py desktop_gui/explore.py tests/test_graph_data.py
+  tests/test_desktop_gui.py scripts/capture_screenshots.py`: exit 0.
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`: attempted;
+  19 discovered entries, 12 passed, 6 import/runtime errors due to missing GUI
+  dependencies, 1 optional MCP test skipped. PySide6 installation was unavailable.
+  `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: blocked by
+  missing PySide6. New GUI regression and Light/Dark appearance remain unverified;
+  no new screenshots claimed. No live scraping, publishing or commit performed.
+- Returned a source archive excluding transient bytecode and empty runtime WAL,
+  and an overlay ZIP containing only changed/new source and documentation files.

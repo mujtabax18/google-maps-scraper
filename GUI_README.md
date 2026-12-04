@@ -238,6 +238,24 @@ Live services and paid API calls have not been validated by the offline tests.
 
 ![Area statistics with fictional data](docs/screenshots/dark-statistics.png)
 
+## Explore graphs
+
+Open **Explore → Graphs** for a scrollable analytics dashboard alongside the
+unchanged Statistics tab. Four KPI cards distinguish matching businesses, average
+rating among rated businesses, reported listing review counts, and locally saved
+individual reviews. Eight charts show categories, status, rating distribution,
+contact coverage, discovery activity, neighborhoods, reported review volume, and
+saved review ratings. Choose Area, Line, or Columns for discovery activity; hover
+bars, timeline points or donut legend entries for exact counts. The discovery
+chart groups saved discovery dates into UTC days, months or years as appropriate;
+this is not a timeline of business openings or revenue. Unknown values are
+identified separately; top category and neighborhood charts show up to seven rows.
+
+All charts use the same filtered saved businesses and associated reviews as Explore.
+They update on filter changes or explicit refresh, with no new network requests,
+database writes, or scraping. Graphs support the existing Light/Dark/System themes
+and adapt to the available width. Optional provider observations are not included.
+
 ## Explore: simple browsing and advanced options
 
 Explore combines the former Extracted data workspace and basic browser into one

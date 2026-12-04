@@ -140,6 +140,10 @@ def main():
             app.processEvents()
             if not window.grab().save(str(destination / f'{theme.lower()}-statistics.png')):
                 raise RuntimeError('Could not capture statistics')
+            window.explore_page.tabs.setCurrentWidget(window.explore_page.graphs)
+            app.processEvents()
+            if not window.grab().save(str(destination / f'{theme.lower()}-graphs.png')):
+                raise RuntimeError('Could not capture graphs')
             window.explore_page.tabs.setCurrentIndex(0)
             window.explore_page.area_enabled.setChecked(False)
             window.pages_nav.setCurrentWidget(window.start_page)

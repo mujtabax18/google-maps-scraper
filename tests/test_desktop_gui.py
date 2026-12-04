@@ -52,6 +52,44 @@ class DesktopTests(unittest.TestCase):
             time.sleep(.01)
         self.assertTrue(condition(), 'Timed out waiting for Qt operation')
 
+    def test_graphs_follow_explore_filters_and_theme(self):
+        window = Window(self.path)
+        window.show()
+        try:
+            self.wait_for(lambda: window.loader is None)
+            page = window.explore_page
+            window.pages_nav.setCurrentWidget(page)
+            page.tabs.setCurrentWidget(page.graphs)
+            self.app.processEvents()
+            self.assertEqual(page.tabs.tabText(page.tabs.indexOf(page.area_tools)), 'Statistics')
+            self.assertEqual(page.graphs.data['business_count'], 3)
+            self.assertEqual(page.graphs.data['saved_reviews'], 1)
+            page.search.setText('Beta Cafe')
+            self.assertEqual(page.graphs.data['business_count'], page.proxies[0].rowCount())
+            self.assertEqual(page.graphs.data['saved_reviews'], page.proxies[1].rowCount())
+            self.assertEqual(page.graphs.data['business_count'], 1)
+            self.assertEqual(page.graphs.data['reported_reviews'], 9)
+            self.assertEqual(page.graphs.data['saved_reviews'], 0)
+            self.assertFalse(page.export_button.isEnabled())
+            for theme in ('Light', 'Dark'):
+                window.theme_choice.setCurrentText(theme)
+                window.apply_theme()
+                for style in range(page.graphs.trend_style.count()):
+                    page.graphs.trend_style.setCurrentIndex(style)
+                    self.app.processEvents()
+                    self.assertFalse(page.graphs.charts['trend'][1].grab().isNull())
+            page.minimum.setValue(5)
+            page.maximum.setValue(1)
+            self.assertFalse(page.valid)
+            self.assertEqual(page.graphs.data['business_count'], 0)
+            self.assertIn('Correct', page.graphs.scope.text())
+            page.reset()
+            self.assertEqual(page.graphs.data['business_count'], 3)
+            page.tabs.setCurrentIndex(0)
+            self.assertTrue(page.export_button.isEnabled())
+        finally:
+            window.close()
+
     def test_start_page_advanced_preserves_arguments(self):
         window = Window(self.path)
         window.show()

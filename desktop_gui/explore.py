@@ -20,6 +20,7 @@ from .filter_widgets import FacetPicker, RatingSlider
 from .date_display import DateTimeFilter
 from .area_analysis import analyze
 from .area_workspace import AreaWorkspace
+from .graphs import GraphsPage
 
 
 def categories(row):
@@ -208,6 +209,8 @@ class ExplorePage(QWidget):
         self.tabs.addTab(window.logs, 'Activity')
         self.area_tools = AreaWorkspace(demo=window.demo, display=window.date_display, embedded=True)
         self.tabs.addTab(self.area_tools, 'Statistics')
+        self.graphs = GraphsPage()
+        self.tabs.addTab(self.graphs, 'Graphs')
         self.area_enabled.toggled.connect(self.apply_filters)
         self.summary = QLabel()
         self.summary.setObjectName('summary')
@@ -446,6 +449,7 @@ class ExplorePage(QWidget):
         # Statistics consume the same final membership as the business table.
         visible = [row for row in self.window.models[0].rows if row.get('cid') in matching]
         self.area_tools.update_explore(visible, active_area, geography)
+        self.graphs.set_records(visible, self.window.models[1].rows, matching, self.valid)
         self.export_button.setEnabled(self.valid and self.tabs.currentIndex() < 2)
         self.format.setEnabled(self.valid and self.tabs.currentIndex() < 2)
         self.copy_button.setEnabled(self.valid and self.tabs.currentIndex() < 2)

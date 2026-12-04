@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-04 — Optional Explore graphs
+
+- Added a separate Graphs tab with four KPIs and eight filter-aware charts, including
+  horizontal bars, columns, a donut, contact coverage bars, and selectable discovery
+  area/line/column views. Existing Statistics and other workflows are unchanged.
+- Uses native Qt painting with no additional dependencies or database access.
+- Added aggregation tests, an offline GUI regression and fictional screenshot targets.
+  Aggregation tests passed; GUI verification is blocked in the editing environment
+  by missing PySide6.
+
 ## 2026-12-04 — Compact Statistics without comparisons
 
 - Removed comparison controls, snapshots and the comparison table. The tab is now
