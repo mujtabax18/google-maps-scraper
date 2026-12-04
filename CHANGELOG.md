@@ -1,5 +1,12 @@
 # Changelog
 
+## Legal and responsible-use documentation — 2026-12-04
+
+- Linked source terms, software and data licenses, and user responsibilities for
+  collection, privacy, exports, and redistribution from the README and GUI guide.
+- Recorded the owner’s self-reported experience of extracting more than 600
+  business listings in one day.
+
 ## Extracted data workspace — 2026-12-04
 
 - Added a separate Extracted data page while preserving the existing pages.

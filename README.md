@@ -6,11 +6,17 @@ This fork adds a PySide6 interface while preserving the original scraper and com
 
 [Quick start](#quick-start-for-everyday-users) · [User guide](GUI_README.md) ·
 [Changes](CHANGELOG.md) · [Upstream documentation](docs/UPSTREAM_README.md) ·
-[Attribution and AI disclosure](ATTRIBUTION.md) · [MIT license](LICENSE)
+[Attribution and AI disclosure](ATTRIBUTION.md) · [MIT license](LICENSE) ·
+[Legal and responsible use](LEGAL.md)
 
 ![Light theme with fictional demonstration data](docs/screenshots/light-theme.png)
 
 ## Quick start for everyday users
+
+> **Before extracting data:** Google Maps restricts copying, bulk downloading,
+> and certain reuse of its content. Check your permissions, applicable laws, and
+> provider terms before collecting, exporting, or sharing records. See
+> [Legal and responsible use](LEGAL.md).
 
 You need **Python 3.11 or newer**, an internet connection for extraction, and a desktop
 session. You do not need a Google API key or a browser driver. The application has
@@ -246,8 +252,10 @@ packages, including PySide6/Qt, retain their own licenses; see
 
 The original project's educational-use disclaimer is preserved in its
 [upstream documentation](docs/UPSTREAM_README.md#-disclaimer-educational-purpose-only).
-The scraper uses undocumented Google endpoints. The MIT software license does not
-grant permission to access third-party services or reuse their data. Users are
-responsible for applicable service terms, privacy obligations, and laws. This fork
-makes no guarantee of complete results, uninterrupted access, or suitability for a
-particular use.
+See [Legal and responsible use](LEGAL.md) for source permissions, privacy and
+export responsibilities, and provider policies.
+
+**Owner’s experience.** The repository owner reports personally using the
+application to extract more than 600 business listings in one day without
+encountering issues during that run. This is a self-reported result from one run.
+Results, coverage, and access can vary.

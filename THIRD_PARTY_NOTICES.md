@@ -25,6 +25,12 @@ Google Maps and Google are trademarks of their respective owners. This fork is
 not affiliated with or endorsed by Google or the upstream author. A software
 license does not provide rights to third-party services, branding, or collected data.
 
+Wider coverage uses OpenStreetMap's public Nominatim service to resolve place
+names. Geocoding data © OpenStreetMap contributors, available under the Open
+Database License (ODbL). See [OpenStreetMap copyright and attribution](https://www.openstreetmap.org/copyright),
+the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/),
+and [Legal and responsible use](LEGAL.md).
+
 The optional local planning bridge uses the official Python MCP SDK (`mcp`, v1
 maintenance line), under its distributed MIT license, and its transitive
 requirements. These dependencies are installed separately using

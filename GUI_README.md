@@ -27,6 +27,9 @@ The theme covers the desktop controls, tables, details, menus, and Qt dialogs.
 
 ## Extract and explore
 
+Before starting, read [Legal and responsible use](LEGAL.md). Check that the
+source permits your intended collection and reuse, including any export or sharing.
+
 1. Enter a **category and location**, or enter a **free search** instead.
 2. Keep full details and email extraction enabled to collect the rich fields.
    Enable reviews for review text and owner replies when Google provides them.

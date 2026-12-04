@@ -404,3 +404,24 @@ model identifier unavailable. Human direction remains separate from generated wo
   parent commit before creating this feature commit. Publication target:
   `origin/main` at `mujtabax18/google-maps-scraper`; use a normal fast-forward
   push. The session reports the resulting commit and remote verification.
+
+## 2026-12-04 — Legal and responsible-use documentation
+
+**Human direction:** The owner requested repository notices covering licensing,
+provider terms, and user responsibilities. The owner also supplied a personal
+account of extracting more than 600 business listings in one day without issues.
+**AI implementation:** OpenAI Codex (gpt-6.2-sol) drafted the documentation.
+
+- Added LEGAL.md covering the MIT software license, dependency notices, Google,
+  Nominatim, optional AI providers, user data handling, and Pakistani legal
+  references. Linked it from README.md, GUI_README.md, and THIRD_PARTY_NOTICES.md.
+  Updated CHANGELOG.md. The performance wording in the README is
+  attributed to the owner and limited to the reported run.
+- `git diff --check` passed. `git diff --exit-code HEAD -- LICENSE google_maps_scraper main.py desktop_gui gui.py`
+  passed. A Perl link-target check across LEGAL.md, README.md, GUI_README.md, and
+  THIRD_PARTY_NOTICES.md found all 32 local targets. The initial Node.js check
+  could not run because Node.js was unavailable.
+- Documentation only. No runtime tests, live extraction, independent verification
+  of the owner's account, or legal review was performed.
+- The owner subsequently requested a local commit of these documentation changes
+  and explicitly excluded the roadmap PDF. No publication was requested.
