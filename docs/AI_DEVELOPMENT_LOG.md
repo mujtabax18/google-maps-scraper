@@ -1422,3 +1422,80 @@ model identifier unavailable. Human direction and generated work are separate.
   Both staged PNGs contain only previously inspected fictional records and lack
   text/EXIF metadata. Staged whitespace and preserved-core/license/workflow checks
   passed. Local commit only; no remote operation is included.
+
+## 2026-12-05 — Desktop installers, draft releases and application updates
+
+**Human direction:** Add Linux/Windows installers that bundle their setup, local
+release scripts with automatic versions, a shared draft for separate OS builds,
+manual publishing and stable-only automatic updates by default with an opt-in
+buggy development channel. Start with desktop `0.0.1-dev.1`.
+**AI identity:** OpenAI Codex, identified by this session's instructions as based
+on GPT-6; exact deployed model identifier unavailable. Human direction is separate
+from generated implementation and verification; no independent audit is claimed.
+
+- Added a separate desktop version, PyInstaller builder, per-user Linux
+  self-extracting installer, Windows Inno Setup template and GitHub CLI release
+  script. Preparation chooses new automatic/explicit versions or an existing
+  draft. Platform uploads share a tag/commit, reject published releases and
+  duplicate assets, and upload only an installer and its SHA-256 sidecar. Build
+  provenance requires clean committed source. Publication remains manual.
+- Added packaged startup checks/downloads on a background worker, stable default,
+  opt-in development versions, checksum validation, and explicit approval to
+  close an idle app for installation. Source checkouts use Git; demos make no
+  update requests. No periodic record refresh, browser embedding or hosted CI.
+- Added frozen GUI/scraper child dispatch, hidden Windows console with retained
+  stdin, separate packaged data directories and replaceable Qt libraries with
+  original/project/Python/dependency notices and LGPL/GPL license texts. Preserved
+  source database behavior and original scraper, CLI, license and optional Qt.
+- `QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests -p test_updates.py -v`:
+  7 passed in 0.196s. Tests numeric versions, default stable filtering, excluded
+  drafts/incomplete releases, valid/corrupt downloads, repository rejection,
+  saved channel/automatic preferences and refusal to modify published releases.
+- Initial full suite: 76 tests in 287.103s, 2 failures and 2 optional skips. The
+  changed source-child working directory prevented module discovery and queued
+  report execution. Restored the original source working directory. Focused
+  original-child check plus the original four updater tests: 5 passed in 0.546s;
+  queued-plan regression: 1 passed in 0.812s. Final complete run follows below.
+- `.venv/bin/python scripts/build_desktop.py --local-only` builds the native Linux
+  runtime and self-extracting installer. Initial frozen demo failed because it
+  tried to create a user data directory despite an explicit fictional database;
+  fixed this and isolated smoke-test settings/data in temporary directories.
+  Repeated local builds passed the bundled fictional startup and CLI help checks.
+- An isolated temporary HOME/XDG install/reinstall check ran the installer twice,
+  preserved a fictional marker outside the app, retained `app.previous`, passed
+  `--demo --smoke-test` and used `--run-scraper report` on eight fictional records.
+  No live scraping or real user database was used. Binary/PYZ inspection found
+  no identifying local home paths. Tar ownership/time metadata is normalized.
+- `QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screenshots.py`:
+  exit 0. Inspected Light/Dark Settings and retained only those two changed
+  fictional screenshots; discarded incidental unrelated captures. Both retained
+  PNGs have no text/EXIF metadata. Compilation, shell syntax and whitespace checks
+  passed. Release/build CLI help commands succeeded.
+- Scope: desktop_gui/{app,planner_ui,runtime,update_ui,updates,version}.py, gui.py,
+  scripts/{build_desktop,release}.py, packaging templates/licenses,
+  requirements-build.txt, tests/test_updates.py, .gitignore, README.md,
+  GUI_README.md, CHANGELOG.md, THIRD_PARTY_NOTICES.md, docs/RELEASING.md,
+  two fictional Settings screenshots and this log.
+- Limitations: native Windows build/installer, real desktop/browser dispatch,
+  actual live update installation and Google scraping are unverified. The Linux
+  binary was built on rolling CachyOS with glibc 2.44; older distributions are not
+  verified. The optional local MCP SDK remains a separate source installation.
+  Windows must be built on Windows (or a Windows VM); PyInstaller is not a
+  cross-compiler. Installers are unsigned. SHA-256 checks are integrity checks,
+  not independent publisher signatures. No release will be published by scripts.
+
+Final verification before the release source commit:
+
+- `QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests -v`
+  (output `/tmp/maps-release-final-tests.log`): **79 tests in 272.067s, 77 passed,
+  2 optional skips (MCP SDK and opt-in Chromium)**, exit 0. Includes the corrected
+  original-child and queued-plan regressions and all seven new updater tests.
+- `QT_QPA_PLATFORM=offscreen .venv/bin/python gui.py --demo --smoke-test`:
+  exit 0, `Fictional demo startup: OK`. Local final bundle build passed fictional
+  startup and CLI help. Compile checks and shell/whitespace checks passed.
+- Reviewed 24 explicitly staged filenames and staged text. No collected records,
+  databases, exports, credentials, local configuration, identifying user home paths
+  or hosted workflows are included. Both screenshots are fictional with no
+  text/EXIF metadata. Original scraper, CLI, base requirements and license have
+  no changes. Use the configured public GitHub no-reply identity for the source
+  commit required by the owner's requested draft release. Publishing stays manual.

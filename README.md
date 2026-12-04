@@ -11,6 +11,15 @@ This fork adds a PySide6 interface while preserving the original scraper and com
 
 ![Simple Start page with fictional example inputs](docs/screenshots/light-start.png)
 
+## Desktop installers
+
+Bundled Linux and Windows installers are prepared through the local
+[draft release workflow](docs/RELEASING.md). They include Python and dependencies.
+The first desktop version is `0.0.1-dev.1`; development drafts are not public downloads
+until the maintainer tests and publishes them. Packaged builds automatically check
+and download stable updates; Settings can opt into development releases. Installation
+requires approval to close the app. See the guide for OS compatibility and build steps.
+
 ## Quick start for everyday users
 
 > **Before extracting data:** Google Maps restricts copying, bulk downloading,

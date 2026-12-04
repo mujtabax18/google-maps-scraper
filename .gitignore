@@ -60,3 +60,8 @@ Thumbs.db
 
 # Encrypted local API credential vaults are private too
 *.vault
+
+# Bundled runtimes, installers and release build state
+/build/
+/dist/
+*.spec

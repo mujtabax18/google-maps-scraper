@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.1-dev.1 — 2026-12-05 (desktop development release)
+
+- Add per-user Linux and Windows installers with bundled Python and dependencies.
+- Add local version preparation, platform build/smoke test and shared GitHub draft
+  upload scripts. Publishing remains manual; no hosted workflows are added.
+- Add background startup update checks/downloads, stable by default, opt-in
+  development channel, SHA-256 verification and idle restart approval.
+- Keep packaged user data outside the installation and support frozen scraper
+  child processes and fictional demo launches without modifying the original CLI.
+- Document build requirements, OS compatibility and unsigned installer limitations.
+
+
 ## 2026-12-04 — Filter and sort exported HTML on a phone
 
 - Added offline search, exact category filtering, per-column text/numeric filters,

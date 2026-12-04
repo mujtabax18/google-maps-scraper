@@ -40,6 +40,9 @@ class SettingsPage(QWidget):
         database_hint.setWordWrap(True)
         database_form.addRow(database_hint)
         layout.addWidget(database_box)
+        from .update_ui import UpdatesBox
+        self.updates = UpdatesBox(preferences)
+        layout.addWidget(self.updates)
         from .date_display import DATE_FORMATS, TIME_FORMATS
         self.date_display = display
         date_box = QGroupBox('Date and time display')

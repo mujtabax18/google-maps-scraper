@@ -3,6 +3,11 @@
 import sys
 
 if __name__ == "__main__":
+    if '--run-scraper' in sys.argv[1:2]:
+        import runpy
+        sys.argv.pop(1)
+        runpy.run_module('desktop_gui.runner', run_name='__main__')
+        raise SystemExit(0)
     try:
         from desktop_gui.app import main
     except ModuleNotFoundError as exc:

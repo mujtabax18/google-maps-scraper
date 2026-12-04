@@ -592,3 +592,12 @@ names, month and counts, without keys, prompts or response bodies. Do not publis
 these private files. To update an existing installation, reinstall
 `requirements-gui.txt` for the GUI-only cryptography dependency. CLI dependencies
 and the original scraper are unchanged.
+
+## Installers and application updates
+
+See [Desktop installers and releases](docs/RELEASING.md) for bundled Linux/Windows
+installation without Python setup. Settings → Application updates checks and
+downloads published stable releases by default. Development releases are an opt-in
+channel and may be buggy. Updates validate SHA-256 and ask you to close the idle
+app for installation; reopen it afterwards. Source checkouts update through Git.
+Databases and preferences are retained outside packaged installation directories.

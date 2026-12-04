@@ -18,8 +18,12 @@ repository's MIT license. Consult the packages' bundled notices and the
 [Qt for Python licensing documentation](https://doc.qt.io/qtforpython-6/licenses.html)
 when distributing an application bundle.
 
-This repository distributes Python source and locally authored SVG icons; it does
-not bundle a Qt runtime, browser runtime, or third-party font package.
+The source repository distributes Python source and locally authored SVG icons.
+Desktop release installers additionally bundle Python, Qt/PySide6 and their runtime
+dependencies. Installed distribution metadata includes dependency license notices;
+Qt shared libraries remain replaceable in the application directory. No browser
+runtime or third-party font package is intentionally bundled. Python retains its
+Python Software Foundation license, included by the build script.
 
 Google Maps and Google are trademarks of their respective owners. This fork is
 not affiliated with or endorsed by Google or the upstream author. A software
@@ -41,3 +45,15 @@ uses Python's standard library and does not require an OpenAI client package.
 The optional GUI vault uses the `cryptography` package for Scrypt and Fernet.
 It retains its distributed Apache-2.0/BSD-3-Clause licensing and bundled notices;
 consult the installed distribution when packaging the application.
+
+## Bundled Qt source and replacement
+
+Packaged Qt/PySide6 and shiboken versions are recorded in their installed metadata
+and SBOMs under the bundle's `_internal` directory. LGPLv3 and GPLv3 texts are in
+`licenses/`. Corresponding unmodified upstream source archives are available from
+[Qt downloads](https://download.qt.io/official_releases/QtForPython/) and
+[Qt sources](https://download.qt.io/official_releases/qt/); select the version in
+the included metadata. Qt remains in shared libraries under `_internal/PySide6`;
+users may replace these with compatible modified builds. The application does not
+prohibit reverse engineering for debugging modifications to LGPL libraries.
+Other dependencies retain their included distribution metadata and license texts.

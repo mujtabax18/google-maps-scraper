@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+from .runtime import data_directory, child_arguments
 from .dashboard import Dashboard
 from .date_display import DateDisplay
 from .planner_ui import PlannerPage, SettingsPage
@@ -98,7 +99,8 @@ class Window(QMainWindow):
         self.date_display = DateDisplay(self.preferences)
         self.setWindowTitle('Maps Explorer · Business research')
         self.resize(1500, 940)
-        self.db_path = Path(db_path or ROOT / 'state.sqlite3').resolve()
+        default_root = data_directory() if not db_path and getattr(sys, 'frozen', False) else ROOT
+        self.db_path = Path(db_path or default_root / 'state.sqlite3').resolve()
         self.loader = None
         self.current = None
         self._details_key = None
@@ -108,7 +110,7 @@ class Window(QMainWindow):
         self.output_tail = ''
         self.event_buffer = ''
         self.process = QProcess(self)
-        self.process.setWorkingDirectory(str(ROOT))
+        self.process.setWorkingDirectory(str(self.db_path.parent if getattr(sys, 'frozen', False) else ROOT))
         self.process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         self.process.readyReadStandardOutput.connect(self.read_logs)
         self.process.finished.connect(self.finished)
@@ -308,7 +310,7 @@ class Window(QMainWindow):
         self.advanced_toggle.setText('Advanced ▾' if expanded else 'Advanced ▸')
 
     def open_demo(self):
-        started, _ = QProcess.startDetached(sys.executable, [str(ROOT / 'gui.py'), '--demo'], str(ROOT))
+        started, _ = QProcess.startDetached(sys.executable, child_arguments(['--demo']), str(self.db_path.parent))
         if not started:
             QMessageBox.warning(self, 'Demo could not start', 'Run python gui.py --demo from the project folder.')
 
@@ -572,7 +574,7 @@ class Window(QMainWindow):
         self.set_running(True)
         self.logs.appendPlainText('\nStarting extraction. Existing data and resume state are retained.\n')
         self.statusBar().showMessage('Extraction running · use Refresh selected or Refresh all to load saved results')
-        self.process.start(sys.executable, args)
+        self.process.start(sys.executable, child_arguments(args[3:], runner=True))
 
     def set_running(self, running):
         self.start.setEnabled(not running)
@@ -639,6 +641,10 @@ class Window(QMainWindow):
             self.statusBar().showMessage('Could not start scraper: ' + self.process.errorString())
 
     def closeEvent(self, event):
+        if self.settings_page.updates.busy:
+            self.statusBar().showMessage('Update download in progress; close again after it finishes.')
+            event.ignore()
+            return
         if self.process.state() != QProcess.ProcessState.NotRunning:
             self.stop_run()
             QMessageBox.information(self, 'Saving extraction', 'Stop requested. Wait for extraction to finish saving, then close the window.')
@@ -685,6 +691,8 @@ def main(argv=None):
             area = screen.availableGeometry()
             window.resize(min(1500, int(area.width() * .95)), min(940, int(area.height() * .92)))
         window.show()
+        if not args.demo:
+            window.settings_page.updates.start_automatic()
         if args.smoke_test:
             def loaded():
                 if window.loader is not None:
