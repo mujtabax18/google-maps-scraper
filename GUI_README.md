@@ -195,3 +195,64 @@ running. Do not put secrets in your prompt or pasted replies: that text is saved
 locally. Batch records link to plans, while scraped details stay in the original
 scraper database. There is no automatic AI judgment of business quality; assessments
 are yours to make after inspecting results.
+
+## Local MCP connection
+
+MCP is an optional way for a compatible desktop AI host to prepare a plan in the
+app's inbox. It provides no scraping tool, database-reading tool or API key access.
+Your host's AI generates JSON; the server only gives the contract, validates and
+saves it. Install separately from the GUI:
+
+```bash
+python -m pip install -r requirements-mcp.txt
+```
+
+**Settings** displays a local configuration using your current Python executable
+and project directory. Copy it to your MCP host, adjusting its configuration
+format if required. Start/restart the connection in that host. Generic example:
+
+```json
+{
+  "mcpServers": {
+    "maps-planner": {
+      "command": "/path/to/project/.venv/bin/python",
+      "args": ["-m", "desktop_gui.mcp_server"],
+      "cwd": "/path/to/project"
+    }
+  }
+}
+```
+
+On Windows, use the virtual environment's `Scripts/python.exe` path. The server
+needs the repository as its working directory (or on PYTHONPATH). A host that
+ignores `cwd` can set `PYTHONPATH` to the project directory in its environment.
+The server uses the official Python MCP SDK's v1 maintenance API, pinned below v2.
+
+Ask the host AI: “Use plan_contract to prepare searches for dentists and bookshops
+in Example City, check_search_plan to validate the JSON, then save_search_plan
+with my original intention.” Each tool name is exposed exactly as shown. The save
+tool returns an inbox identifier; it does not begin extraction. In **AI planner**,
+choose **Load MCP inbox**, select the imported response, **Load saved response**,
+then **Validate and save response**. Review it and choose **Run reviewed plan**.
+Repeated inbox loads do not duplicate identical intention/response pairs.
+
+The inbox is `maps-explorer/planner-inbox.sqlite3` under `$XDG_DATA_HOME` (or
+`~/.local/share`) on Linux, `~/Library/Application Support` on macOS, and
+`%LOCALAPPDATA%` on Windows. To use another location, set `MAPS_EXPLORER_INBOX`
+to the same SQLite filename in both the GUI and host environments. Inbox and
+sidecar files contain private planning text; they are not public export artifacts.
+Plans are imported only when you press the inbox button, with no polling.
+
+This stdio connection works with local MCP hosts. OpenAI's hosted remote MCP tool
+requires a reachable server and is a separate integration; no public HTTP server
+is deployed here. Use the app's direct API planner for OpenAI requests.
+
+To verify the optional bridge locally after installing its dependencies:
+
+```bash
+QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v
+```
+
+The MCP test starts the real stdio server, initializes a client session, checks
+its tool inventory, rejects an invalid plan and saves a fictional plan to a
+shared temporary inbox. It does not connect a particular third-party AI host.

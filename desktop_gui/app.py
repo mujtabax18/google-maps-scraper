@@ -716,10 +716,13 @@ class Window(QMainWindow):
             message = f'Extraction exited with code {code} · see Activity for details'
         if exit_status == QProcess.ExitStatus.CrashExit and not self.stopping:
             message = 'Extraction process crashed · see Activity'
+        incomplete = bool(self.dashboard.failed_jobs)
+        if incomplete and not self.stopping and not self.halted and not code:
+            message = 'Extraction incomplete · unfinished searches; see Activity'
         if self.dashboard.active:
             self.dashboard.finish(message)
         self.statusBar().showMessage(message + ' · use Refresh all to load saved results')
-        if code == 0 and exit_status == QProcess.ExitStatus.NormalExit and not self.stopping and not self.halted and self.plan_queue:
+        if code == 0 and exit_status == QProcess.ExitStatus.NormalExit and not self.stopping and not self.halted and not incomplete and self.plan_queue:
             QTimer.singleShot(0, self.next_planned_search)
         else:
             self.plan_queue.clear()

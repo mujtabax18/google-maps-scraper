@@ -1,5 +1,4 @@
 """Offline planner validation, provider-boundary and saved-response checks."""
-import copy
 import json
 import os
 from pathlib import Path
@@ -78,6 +77,10 @@ class PlanningTests(unittest.TestCase):
             key = history.save_plan('Browser', 'Example request', json.dumps(PLAN), PLAN)
             history.review('plans', key, 'Good', 'Useful searches')
             batch = history.start('Dentists in Example City', key)
+            history.found(batch, [{'cid': 'example-id', 'name': 'Example Clinic', 'is_new': False}], 'Later worker')
+            history.found(batch, [{'cid': 'example-id', 'name': 'Example Clinic', 'is_new': True}], 'Earlier worker')
+            self.assertEqual(history.rows()[0]['new'], 1)
+            self.assertEqual(history.rows()[0]['existing'], 0)
             history.finish(batch, 'Stopped')
             reopened = History(Path(temp) / 'example.sqlite3')
             self.assertEqual(reopened.plans()[0]['quality'], 'Good')

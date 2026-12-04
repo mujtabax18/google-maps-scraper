@@ -61,7 +61,8 @@ blocks activation, use `.venv\Scripts\python.exe` directly for installation and 
 1. Enter a **category** and **location**, such as `dentists` and your city.
 2. Keep **full business details** and **email extraction** enabled when you need them.
    Review text is optional and may be unavailable in some regions.
-3. Click **Start extraction**. Check **Activity** for progress or errors.
+3. Click **Start extraction**. **Extraction / batches** shows job progress and
+   newly found / already-saved listings. **Activity** retains diagnostic output.
 4. Click **Refresh all** to display the results saved so far. The screen does not
    refresh automatically, including when an extraction finishes.
 5. Click **Stop and save progress** when you want to stop; wait for the scraper to finish saving.
@@ -96,6 +97,10 @@ See the [complete GUI guide](GUI_README.md) for details and troubleshooting.
 - A separate desktop launcher and GUI package; the original scraper modules remain unchanged.
 - Light, dark, and system appearance settings, with a remembered preference.
 - A business table, a reviews table, complete business details, and an activity log.
+- A separate extraction dashboard with live listing notifications, job progress,
+  dated batch history, UTC time filters, batch exports and result assessments.
+- Optional AI search planning: browser copy/paste, OpenAI API, or a local MCP host.
+  AI produces reviewed JSON search plans; the original scraper collects results.
 - Database-wide category discovery, exact category filtering, search, and numeric sorting.
 - CSV/JSON exports and clipboard copying.
 - Manual refresh controls and stable details scrolling/text selection.
@@ -108,6 +113,44 @@ See the [complete GUI guide](GUI_README.md) for details and troubleshooting.
 records, account credentials, proxy credentials, or local exports are included in
 this fork's additions. The screenshots show the actual desktop interface, rendered
 with a temporary demonstration database.
+
+## New dashboard pages
+
+| Page | Purpose |
+| --- | --- |
+| **Explore** | Existing search controls, manually refreshed businesses/reviews, details and exports. Added UTC discovery-date filters. |
+| **Extraction / batches** | Current search, job progress, new/existing listings, stop control, dated history and your result assessments. |
+| **AI planner** | Translate a request into JSON, review its searches, run them sequentially, and save responses and ratings locally. |
+| **Settings** | Optional API model/session key, browser AI URL and local MCP host configuration. |
+
+Select a batch and choose **Show selected batch in Explore** to filter its saved
+businesses, associated reviews and filtered exports. **Refresh all** still loads
+saved results explicitly. Batch history starts with new GUI runs; old CLI runs
+cannot be reconstructed. The progress bar measures completed search jobs, and
+can reach 100% while details are still being enriched. It does not measure Maps
+coverage. New/existing counts refer to unique listings encountered in that batch.
+
+AI is optional. For the browser workflow, describe your search on **AI planner**,
+choose **Copy browser prompt**, paste it into your preferred browser AI, and paste
+its JSON response back. Choose **Validate and save response**, read the preview,
+then **Run reviewed plan**. This route needs no API key and can use the browser
+service's available free tier. Manual JSON plans also work. AI does not import
+business lists or replace extraction. Stop cancels the remaining plan queue.
+
+For OpenAI API planning, enter your model and session-only API key in **Settings**
+(or set `OPENAI_API_KEY`), then use **Generate with OpenAI API (paid)**. Only your
+planning request and schema are sent. Review the response before running searches.
+Model access and charges depend on your API account. Plans, responses, ratings and
+notes stay in the private local history; do not enter secrets into planning text.
+
+For a **local MCP host**, optionally install `requirements-mcp.txt`, copy the
+configuration shown in Settings, and ask the host AI to prepare/save a search plan.
+Back in the app, use **Load MCP inbox** to review it. This is a local stdio bridge;
+it is not a hosted remote MCP endpoint for OpenAI's Responses API. The app's direct
+OpenAI integration works separately. See the [full guide](GUI_README.md#local-mcp-connection)
+for setup and the [change-by-change verification and rollback guide](docs/DASHBOARD_CHANGES.md).
+
+![Extraction dashboard with fictional demonstration data](docs/screenshots/light-batches.png)
 
 ## Original command-line interface
 
@@ -128,7 +171,10 @@ project and are not independent validation of this fork.
 The scraper stores results locally in `state.sqlite3` and its output files. The GUI
 can open another scraper database. GUI preferences are saved in the operating
 system's application settings. Browsing uses a read-only database connection;
-extraction writes data through the original scraper.
+extraction writes data through the original scraper. GUI batch and planning history
+is stored separately in `<database>.explorer.sqlite3`; back it up alongside your
+database. The optional MCP inbox uses your OS application-data directory. Neither
+history file should be committed or published.
 
 Runtime databases, CSV exports, logs, proxy configuration, virtual environments,
 and common secret files are ignored by Git. Ignore rules are a safeguard; review
@@ -154,7 +200,9 @@ python -m unittest discover -s tests -v
 ```
 
 The tests use temporary synthetic databases and do not scrape Google or open a real
-browser. The 14-test suite was checked locally on Linux with Python 3.14. Windows
+browser. The expanded offline suite was checked locally on Linux with Python 3.14.
+The optional MCP protocol test requires `requirements-mcp.txt`; otherwise it is
+explicitly skipped. See the development log for exact counts and commands. Windows
 and macOS launch instructions are provided but have not been validated on those
 systems. Historical verification results are recorded in the development log;
 GitHub Actions workflows have been removed at the repository owner's request.

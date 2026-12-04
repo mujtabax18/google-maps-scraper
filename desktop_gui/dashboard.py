@@ -17,6 +17,7 @@ class Dashboard(QWidget):
         self.active = None
         self.total = None
         self.done = set()
+        self.failed_jobs = set()
         layout = QVBoxLayout(self)
         title = QLabel('Extraction overview')
         title.setObjectName('title')
@@ -117,7 +118,7 @@ class Dashboard(QWidget):
         self.table.setRowCount(len(self.rows))
         for i, row in enumerate(self.rows):
             for j, key in enumerate(('search', 'started', 'ended', 'status', 'found', 'new', 'existing', 'quality')):
-                self.table.setItem(i, j, QTableWidgetItem(str(row[key] or '')))
+                self.table.setItem(i, j, QTableWidgetItem(str(row[key]) if row[key] is not None else ''))
         self.table.resizeColumnsToContents()
         self.table.blockSignals(False)
         if selected:
@@ -128,11 +129,13 @@ class Dashboard(QWidget):
 
     def begin(self, search, plan_id=None):
         self.active = self.history.start(search, plan_id)
+        self.current_search = search
         self.total = None
         self.done = set()
+        self.failed_jobs = set()
         self.found.clear()
         self.progress.setRange(0, 0)
-        self.summary.setText('Starting · waiting for the search plan. You can keep browsing Explore.')
+        self.summary.setText(search + ' · Starting · waiting for the search plan. You can keep browsing Explore.')
         self.reload()
 
     def accept_event(self, event):
@@ -142,8 +145,12 @@ class Dashboard(QWidget):
         if kind == 'jobs':
             self.total = event['total']
             self.progress.setRange(0, max(1, self.total))
-        elif kind == 'checkpoint' and event['status'] == 'done':
-            self.done.add(event['query'])
+        elif kind == 'checkpoint':
+            if event['status'] == 'done':
+                self.done.add(event['query'])
+                self.failed_jobs.discard(event['query'])
+            else:
+                self.failed_jobs.add(event['query'])
         elif kind == 'found':
             self.history.found(self.active, event['records'], event['query'])
             for row in event['records']:
@@ -151,7 +158,7 @@ class Dashboard(QWidget):
         self.progress.setValue(len(self.done))
         rows = self.history.discoveries(self.active)
         new = sum(r['is_new'] for r in rows)
-        self.summary.setText(f"{len(self.done)} / {self.total if self.total is not None else '?'} jobs completed · {len(rows)} unique listings encountered · {new} new · {len(rows)-new} already saved. Enrichment may still be running.")
+        self.summary.setText(f"{self.current_search} · {len(self.done)} / {self.total if self.total is not None else '?'} jobs completed · {len(rows)} unique listings encountered · {new} new · {len(rows)-new} already saved · {len(self.failed_jobs)} unfinished/retrying jobs. Enrichment may still be running.")
         self.reload()
 
     def finish(self, status):

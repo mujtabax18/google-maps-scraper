@@ -404,6 +404,30 @@ runpy.run_module('desktop_gui.runner', run_name='__main__')
             finally:
                 window.close()
 
+    def test_incomplete_jobs_cancel_plan_queue_even_with_zero_exit(self):
+        window = Window(self.path)
+        try:
+            self.wait_for(lambda: window.loader is None)
+            window.dashboard.begin('Fictional search')
+            window.dashboard.accept_event({'type': 'checkpoint', 'query': 'failed cell', 'status': 'failed'})
+            window.plan_queue = [({'category': 'Bookshops', 'location': 'Example City', 'query': ''}, 'plan')]
+            with patch.object(window, 'read_logs'), patch.object(window, 'next_planned_search') as next_search:
+                window.finished(0, QProcess.ExitStatus.NormalExit)
+                self.app.processEvents()
+                next_search.assert_not_called()
+            self.assertFalse(window.plan_queue)
+            self.assertIn('incomplete', window.dashboard.history.rows()[0]['status'])
+            window.dashboard.begin('Retry example')
+            window.dashboard.accept_event({'type': 'checkpoint', 'query': 'one', 'status': 'failed'})
+            window.dashboard.accept_event({'type': 'checkpoint', 'query': 'one', 'status': 'done'})
+            self.assertFalse(window.dashboard.failed_jobs)
+            window.plan_queue = [('pending', 'plan')]
+            window.stop_run()
+            self.assertFalse(window.plan_queue)
+            window.dashboard.finish('Stopped')
+        finally:
+            window.close()
+
     def test_maps_link_uses_exact_identity(self):
         self.assertEqual(maps_url({'cid': '123'}), 'https://maps.google.com/?cid=123')
         self.assertIn('query_place_id=ChIJ123', maps_url({'name': 'Cafe & Co', 'place_id': 'ChIJ123'}))

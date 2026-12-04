@@ -71,3 +71,15 @@ See [docs/AI_DEVELOPMENT_LOG.md](docs/AI_DEVELOPMENT_LOG.md) for validation evid
 - Added optional OpenAI Responses API planning with session-only keys, background
   requests, sanitized errors and locally saved responses/assessments.
 - Added private MCP inbox import; the optional server is delivered in part 3.
+
+## Dashboard additions, part 3 — 2026-12-04
+
+- Added the optional local stdio MCP planning server, separate dependency file,
+  host configuration instructions and a real protocol/inbox test.
+- Marked unfinished jobs incomplete even when the upstream process exits zero;
+  cancel remaining planned searches on these incomplete runs.
+- Preserved plan-history selection when saving assessments, displayed zero counts,
+  refreshed fictional screenshots, and added a change/verification/rollback guide.
+- Final local result: 25 tests pass with MCP installed; the default installation
+  passes 24 tests and explicitly skips the optional MCP test. No live paid/API or
+  Google extraction calls, real browser launches, pushes or hosted automation.

@@ -24,3 +24,10 @@ not bundle a Qt runtime, browser runtime, or third-party font package.
 Google Maps and Google are trademarks of their respective owners. This fork is
 not affiliated with or endorsed by Google or the upstream author. A software
 license does not provide rights to third-party services, branding, or collected data.
+
+The optional local planning bridge uses the official Python MCP SDK (`mcp`, v1
+maintenance line), under its distributed MIT license, and its transitive
+requirements. These dependencies are installed separately using
+`requirements-mcp.txt`; their license notices remain with the installed packages.
+No SDK/runtime distribution is bundled in this repository. Direct OpenAI planning
+uses Python's standard library and does not require an OpenAI client package.

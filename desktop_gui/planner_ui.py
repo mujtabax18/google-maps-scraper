@@ -177,7 +177,7 @@ class PlannerPage(QWidget):
         self.saved_response, self.saved_request = raw, text
         self.preview.setPlainText('\n'.join(f"{i}. {s['query'] or s['category'] + ' in ' + s['location']}" for i, s in enumerate(plan['searches'], 1)) + '\n\n' + plan['rationale'])
         self.message.setText('Plan validated and saved. Review every search before running.')
-        self.reload()
+        self.reload(self.plan_id)
         return plan
 
     def run_reviewed(self):
@@ -219,10 +219,16 @@ class PlannerPage(QWidget):
         self.generate_button.setEnabled(True)
         self.request.setReadOnly(False)
 
-    def reload(self):
+    def reload(self, preferred=None):
+        old = self.saved.currentData()
+        selected = preferred if isinstance(preferred, str) else old['id'] if old else None
         self.saved.clear()
         for row in self.history.plans():
             self.saved.addItem(f"{row['created']} · {row['source']} · {row['quality']} · {row['request'][:65]}", row)
+        for i in range(self.saved.count()):
+            if self.saved.itemData(i)['id'] == selected:
+                self.saved.setCurrentIndex(i)
+                break
 
     def load_saved(self):
         row = self.saved.currentData()

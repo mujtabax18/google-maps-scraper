@@ -230,3 +230,64 @@ exact model identifier unavailable. No independent audit or manual authorship cl
 - Affected: GUI planning/inbox/app modules, GUI/planning tests, screenshot script
   and PNGs, GUI_README.md, CHANGELOG.md and this log. MCP installation and protocol
   verification are the next separate part. No push or hosted automation.
+
+## 2026-12-04 — MCP and final local checks, part 3
+
+**User direction:** Finish the dashboard/batches/optional AI features in local,
+reversible parts, update the README and verification instructions, commit locally
+and do not push. Same confirmed OpenAI Codex/GPT-6-based session identification;
+exact deployed model identifier unavailable. No independent review/audit claimed.
+
+- Added a local stdio MCP planning server and separate requirements-mcp.txt
+  (`mcp>=1.28,<2`, official v1 maintenance API). Tools expose the contract, validate
+  and save a plan; they cannot scrape, read business records or access API keys.
+  GUI inbox import remains an explicit action. No HTTP MCP endpoint was deployed.
+- Fixed incomplete-job handling where the original engine exits zero after failed
+  jobs; remaining plans now cancel. Successful retries clear the marker. Preserved
+  selected plan-history rows after reviews and made zero counts visible.
+- Updated README.md, GUI_README.md, THIRD_PARTY_NOTICES.md, CHANGELOG.md and added
+  docs/DASHBOARD_CHANGES.md with implementation boundaries, recheck/rollback steps.
+  Other affected files: desktop_gui/{mcp_server,mcp_inbox,history,dashboard,app,
+  planner_ui}.py, tests/{test_mcp_server,test_desktop_gui,test_planning}.py and PNGs.
+- Read MCP testing guidance. `postman mcp -h` exposed no MCP subcommand in installed
+  Postman CLI 1.74.0; `postman update --check` failed. Used the official MCP SDK
+  client for repeatable local protocol tests instead, with no Postman uploads or
+  workspace changes. Reference: https://py.sdk.modelcontextprotocol.io/v1/ .
+- `python -m pip install --target /tmp/maps-explorer-mcp-deps -r requirements-mcp.txt`:
+  installed MCP 1.30.0 and dependencies in a temporary test-only directory. GUI and
+  base CLI dependency files were not changed.
+- `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v`: ran 25 tests
+  in 16.029 seconds, **24 passed, optional MCP test explicitly skipped**.
+- `QT_QPA_PLATFORM=offscreen PYTHONPATH=/tmp/maps-explorer-mcp-deps python -m unittest discover -s tests -v`:
+  **25 passed in 17.403 seconds**, run outside the restricted sandbox. Initial stdio
+  attempts stalled in sandboxed async thread wakeups; diagnostic runs isolated this
+  to the execution environment, and the same protocol test passed outside it.
+  Added a 10-second client timeout; interrupted earlier stalled test processes.
+- Real MCP checks initialize a local stdio session, verify exactly three tools,
+  reject an invalid plan with isError, validate a fictional plan, save it and verify
+  its temporary inbox row. This establishes local protocol behavior, not a specific
+  AI host integration. API tests remain HTTP-boundary stubs, not live calls.
+- `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py`: regenerated
+  eight fictional-data PNGs. Both themes of Explore/batches and planner/settings
+  were inspected across the final preparation. No user database was opened by the
+  capture script; machine paths in Settings are replaced with examples.
+- `python -m compileall -q desktop_gui tests scripts/capture_screenshots.py` passed.
+  A CLI import/argument parse with Qt and MCP deliberately blocked succeeded.
+  `git diff 964e9ea^ -- google_maps_scraper main.py gui.py LICENSE requirements.txt pyproject.toml config .github`
+  was empty, confirming those preserved files had no changes from this work.
+- Final limitations: no live extraction, paid OpenAI call, actual browser launch,
+  hosted remote MCP, Windows/macOS check or security audit. History records only
+  new GUI runs; forced application termination may leave last-known Running state.
+  Screenshots and tests contain fictional data; runtime files and private paths
+  are excluded from explicit commit staging. No push or hosted automation used.
+
+### Final review before part 3 commit
+
+- Corrected the sidecar upsert so out-of-order worker notifications cannot turn
+  a listing first inserted in this batch into an existing-only count. Added an
+  offline reversed-notification case to the history test. Re-ran the full suite
+  using the same MCP-enabled command above: **25 passed in 17.198 seconds**.
+- Local Markdown link targets resolve, Python compilation passes, and all eight
+  screenshot PNGs lack textual/EXIF metadata. Whitespace checks pass. Explicit
+  staging excludes databases, exports, credential/configuration files and private
+  machine paths; commit identity uses the existing GitHub no-reply address.

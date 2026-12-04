@@ -17,4 +17,4 @@ def inbox_history():
             root = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local' / 'share'))
         path = root / 'maps-explorer' / 'planner-inbox.sqlite3'
     path.parent.mkdir(parents=True, exist_ok=True)
-    return History(path)
+    return History(path, sidecar=False)

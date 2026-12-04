@@ -1,0 +1,2 @@
+# Optional stdio planning server only. GUI and original CLI do not import MCP.
+mcp>=1.28,<2

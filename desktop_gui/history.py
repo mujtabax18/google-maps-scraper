@@ -12,8 +12,8 @@ def now():
 
 
 class History:
-    def __init__(self, database):
-        self.path = Path(str(database) + '.explorer.sqlite3')
+    def __init__(self, database, *, sidecar=True):
+        self.path = Path(str(database) + '.explorer.sqlite3') if sidecar else Path(database)
         with self.connect() as con:
             con.executescript('''
                 CREATE TABLE IF NOT EXISTS batches (
@@ -47,7 +47,11 @@ class History:
 
     def found(self, key, records, query):
         with self.connect() as con:
-            con.executemany('INSERT OR IGNORE INTO discoveries VALUES(?,?,?,?,?,?)',
+            # Worker notifications can arrive out of insertion order. Preserve
+            # the fact that a listing was new anywhere in this batch.
+            con.executemany('''INSERT INTO discoveries VALUES(?,?,?,?,?,?)
+                ON CONFLICT(batch_id,cid) DO UPDATE SET
+                is_new=MAX(discoveries.is_new,excluded.is_new)''',
                             [(key, r['cid'], r['name'], query, now(), int(r['is_new'])) for r in records])
             con.commit()
 
